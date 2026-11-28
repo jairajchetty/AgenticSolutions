@@ -74,6 +74,16 @@ async def test_single_server_sample(run):
     assert ("ex:GeneralLedger", "ex:erpapp01") in hosted
 
 
+async def test_samples_use_what_their_lookups_found(run):  # review minor 6/7, raised
+    table = await run(SAMPLES[0])
+    queries = [c["args"]["sparql"] for m in table if m.type == "ai" for c in m.tool_calls if c["name"] == "query"]
+    found = [m for m in table if m.type == "tool" and m.name == "find_entities"]
+    assert found and "ex:CustomerMaster" in found[0].content and "ex:CustomerMaster" in queries[0]
+    server = await run(SAMPLES[1])
+    lookups = [c for m in server if m.type == "ai" for c in m.tool_calls]
+    assert any(c["name"] == "describe_entity" and c["args"].get("entity") == "dbsrv01" for c in lookups)
+
+
 async def test_cost_not_modelled_sample(run):
     messages = await run(SAMPLES[3])
     answer = messages[-1].content

@@ -260,3 +260,26 @@ def test_shared_alias_is_ambiguous(tmp_path):  # Review Focus 1
 def test_skos_is_not_listed_as_an_ontology_property():
     names = {p["name"] for p in loaded(FAMILY).schema()["properties"]}
     assert not any(n.startswith("skos:") for n in names), names
+
+
+def test_skos_relations_stay_visible(tmp_path):  # review Important 1
+    store = write(tmp_path, "taxonomy.ttl", """@prefix t: <http://example.org/t#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+t:Animal a owl:Class . t:Dog a t:Animal ; skos:prefLabel "Dog"@en ; skos:broader t:Mammal .
+t:Mammal a t:Animal ; skos:prefLabel "Mammal"@en .
+""")
+    d = store.describe("Dog")  # found by skos:prefLabel
+    assert {"property": "skos:broader", "value": "t:Mammal", "inferred": False} in d["outgoing"]
+    assert "skos:broader" in {p["name"] for p in store.schema()["properties"]}
+    assert "skos:prefLabel" not in {p["name"] for p in store.schema()["properties"]}
+
+
+def test_contradictions_are_reported(tmp_path):  # review Important 2
+    store = write(tmp_path, "clash.ttl", """@prefix : <http://example.org/c#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+:A a owl:Class . :B a owl:Class . [] a owl:AllDisjointClasses ; owl:members ( :A :B ) .
+:x a :A , :B .
+""")
+    assert store.status["inconsistencies"] and "Disjoint" in store.status["inconsistencies"][0]
+    assert loaded(FAMILY).status["inconsistencies"] == []

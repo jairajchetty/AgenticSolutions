@@ -99,3 +99,12 @@ async def test_reasoning_fallback_is_reported_on_every_tool(monkeypatch):  # rev
     async with await connect(ENTERPRISE) as c:
         result = await c.call("describe_entity", {"entity": "ex:DBServer01"})
     assert result["ontology_status"]["reasoning"] == "none"
+
+
+
+async def test_contradictions_are_reported_on_every_tool(tmp_path):  # review Important 2
+    path = tmp_path / "enterprise.ttl"
+    path.write_text(ENTERPRISE.read_text() + "\nex:FIN_DB a ex:Server .\n")  # a database that is also a server
+    async with await connect(path) as c:
+        result = await c.call("describe_entity", {"entity": "ex:FIN_DB"})
+    assert result["ontology_status"]["inconsistencies"]

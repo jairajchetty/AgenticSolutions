@@ -428,7 +428,6 @@ KNOWLEDGE_GRAPH_SAMPLES = (
     "Which high-criticality applications run on only one server?",
     "What does the outage of the Web Shop cost per hour?",
 )
-_KG_TABLE = ("SELECT DISTINCT ?process WHERE { ex:CustomerMaster ex:impactsProcess ?process } ORDER BY ?process")
 _KG_SINGLE_SERVER = ('SELECT ?app (SAMPLE(?server) AS ?only) WHERE { ?app a ex:EnterpriseApplication ; '
                      'ex:criticality "high" ; ex:hostedOn ?server } GROUP BY ?app '
                      'HAVING (COUNT(DISTINCT ?server) = 1) ORDER BY ?app')
@@ -468,23 +467,28 @@ def _kg_step(messages: list[BaseMessage]) -> str | AIMessage:
     if question == KNOWLEDGE_GRAPH_SAMPLES[0]:
         if "find_entities" not in results:
             return _call("find_entities", text="customer master")
+        found = results["find_entities"].get("entities", []) if isinstance(results["find_entities"], dict) else []
+        if not found:
+            return _kg_answer("The ontology has no customer master table.", [])
+        table = found[0]["name"]
         if "query" not in results:
-            return _call("query", sparql=_KG_TABLE)
+            return _call("query", sparql=f"SELECT DISTINCT ?process WHERE {{ {table} ex:impactsProcess ?process }} "
+                                         "ORDER BY ?process")
         processes = [row["process"] for row in _kg_rows(results["query"])]
         if not processes:
             return _kg_answer("The ontology shows no business process impacted by the customer master table.", [])
         return _kg_answer(
-            f"A change to the customer master table impacts {len(processes)} business processes: "
+            f"A change to the customer master table ({table}) impacts {len(processes)} business processes: "
             + ", ".join(processes) + ". No fact in the file says so; the reasoner follows which applications use "
             "the table and which processes those applications support.",
-            [_kg_fact("ex:CustomerMaster", "ex:impactsProcess", p, True) for p in processes])
+            [_kg_fact(table, "ex:impactsProcess", p, True) for p in processes])
     if question == KNOWLEDGE_GRAPH_SAMPLES[1]:
-        if "find_entities" not in results:
-            return _call("find_entities", text="dbsrv01")
-        found = results["find_entities"].get("entities", []) if isinstance(results["find_entities"], dict) else []
-        if not found:
-            return _kg_answer("The ontology has no server called dbsrv01.", [])
-        server = found[0]["name"]
+        if "describe_entity" not in results:
+            return _call("describe_entity", entity="dbsrv01")  # resolves the alias exactly
+        described = results["describe_entity"]
+        if not isinstance(described, dict):
+            return _kg_answer(f"The ontology has no single server called dbsrv01: {described}", [])
+        server = described["entity"]
         if "query" not in results:
             return _call("query", sparql=f"SELECT DISTINCT ?unit WHERE {{ {server} ex:impactsBusinessUnit ?unit }} "
                                          "ORDER BY ?unit")

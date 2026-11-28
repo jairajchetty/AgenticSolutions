@@ -15,7 +15,7 @@ The shipped ontology has 5 individuals, so every question has an obvious answer,
 ## 2. Goals, non-goals, anti-goals
 
 **Goals**
-- **Scale:** about 150–250 individuals, enough that impact and dependency questions need several hops and return several answers.
+- **Scale:** about 130 individuals (the counts in §4), enough that impact and dependency questions need several hops and return several answers.
 - **Business processes:** a business process class, linked so a change to a table, database or server reaches the processes that depend on it, transitively.
 - **Aliases:** some entities have aliases, so entity resolution matters. The generic tools find entities by any of their names.
 - **Gaps:** a few deliberate gaps that `validate` reports.

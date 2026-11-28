@@ -381,7 +381,7 @@ ex:LegacyBilling a ex:EnterpriseApplication ;
     ex:hostedOn ex:erpapp01 .
 
 # ---- Servers
-# DBServer01 (above) hosts the finance, general ledger, CRM, warehouse and HR databases.
+# DBServer01 (above) hosts several of the databases below: a single point of failure.
 ex:dbserver02 a ex:Server ;
     rdfs:label "dbserver02"@en ;
     ex:environment "production" ;

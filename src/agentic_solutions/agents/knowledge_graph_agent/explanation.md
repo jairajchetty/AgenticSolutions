@@ -88,8 +88,8 @@ How `agent` makes the schema the first step of a conversation:
 ```
 
 ### Try this
-- Send `Which business processes are impacted if the customer master table changes?`. No line in the file links a table to a process: the reasoner follows which applications use the table and which processes they support, across business units.
-- Send `Which business units are affected if dbsrv01 fails?`. `dbsrv01` is an alias, so the agent resolves it first. The server hosts five databases, which makes it a single point of failure.
+- Send `Which business processes are impacted if the customer master table changes?`. No line in the file links a table to a process: the reasoner follows which applications use the table and which processes they support.
+- Send `Which business units are affected if dbsrv01 fails?`. `dbsrv01` is an alias, so the agent resolves it first. The server hosts several databases, which makes it a single point of failure.
 - Send `Which high-criticality applications run on only one server?`. A plain graph query, with no reasoning needed.
 - Send `What does the outage of the Web Shop cost per hour?`. The ontology has no cost data, so the agent says so instead of guessing.
 - Compare with [[memory/rag]]: which of these questions could a passage search answer, given that no single sentence states the full chain?

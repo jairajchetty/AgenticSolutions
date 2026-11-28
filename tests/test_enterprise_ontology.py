@@ -66,6 +66,7 @@ def test_no_process_is_an_it_asset(store):  # Review Focus 5
     leaked = rows(store, "SELECT ?p WHERE { ?p a ex:BusinessProcess , ex:ITAsset }")
     assert leaked == []
     assert not set(store.inferred.subjects(RDF.type, OWL.Nothing))
+    assert store.status["inconsistencies"] == []  # owlrl reports clashes as messages, not owl:Nothing
 
 
 def test_validate_reports_the_three_gaps(store):
