@@ -1,0 +1,28 @@
+@prefix fam:  <http://example.org/family#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+
+# A small, unrelated ontology: the Knowledge Graph tools must work on it unchanged.
+<http://example.org/family> a owl:Ontology ; rdfs:label "Family tree"@en ; owl:versionInfo "1" .
+
+fam:Person a owl:Class ; rdfs:label "Person"@en .
+fam:Woman a owl:Class ; rdfs:subClassOf fam:Person ; rdfs:label "Woman"@en .
+fam:Man a owl:Class ; rdfs:subClassOf fam:Person ; rdfs:label "Man"@en .
+
+fam:ancestorOf a owl:ObjectProperty , owl:TransitiveProperty ;
+    rdfs:label "ancestor of"@en ; rdfs:comment "Parent, grandparent and so on."@en ;
+    rdfs:domain fam:Person ; rdfs:range fam:Person .
+fam:parentOf a owl:ObjectProperty ; rdfs:subPropertyOf fam:ancestorOf ;
+    rdfs:label "parent of"@en ; owl:inverseOf fam:childOf .
+fam:childOf a owl:ObjectProperty ; rdfs:label "child of"@en .
+
+fam:Grace a fam:Woman ; rdfs:label "Grace"@en ; fam:parentOf fam:Henry .
+fam:Henry a fam:Man ; rdfs:label "Henry"@en ; fam:parentOf fam:Iris .
+fam:Iris a fam:Woman ; rdfs:label "Iris"@en .
+fam:Jack a fam:Man ; rdfs:label "Jack"@en .
+
+fam:PersonShape a sh:NodeShape ;
+    sh:targetClass fam:Person ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ] .

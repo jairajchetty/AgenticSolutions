@@ -17,6 +17,9 @@ dependencies = [
     "mcp>=1.30,<2",
     "pyyaml>=6",  # the pattern catalog (web/catalog.yaml)
     "qdrant-client[fastembed]>=1.20",  # the library: vector index and local embeddings
+    "rdflib>=7.6",  # the ontology: RDF graphs and SPARQL
+    "owlrl>=7.6",  # the ontology: OWL 2 RL reasoner (pure Python, no Java)
+    "pyshacl>=0.40",  # the ontology: SHACL validation
 ]
 
 [project.optional-dependencies]
@@ -32,4 +35,4 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"agentic_solutions" = ["agents/*/explanation.md", "web/static/*", "web/catalog.yaml", "mcp_servers/library/texts/*.txt", "mcp_servers/erp/fixtures.json"]
+"agentic_solutions" = ["agents/*/explanation.md", "web/static/*", "web/catalog.yaml", "mcp_servers/library/texts/*.txt", "mcp_servers/ontology/ontologies/*.ttl", "mcp_servers/erp/fixtures.json"]
