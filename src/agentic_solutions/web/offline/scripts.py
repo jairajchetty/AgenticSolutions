@@ -423,12 +423,15 @@ RAG = Script(
 # sample's own steps, then an answer whose facts come from those results.
 
 KNOWLEDGE_GRAPH_SAMPLES = (
-    "Which business units are affected if DBServer01 fails?",
-    "What depends on the Finance database?",
-    "What business process is impacted by a change to the AP invoices table?",
+    "Which business processes are impacted if the customer master table changes?",
+    "Which business units are affected if dbsrv01 fails?",
+    "Which high-criticality applications run on only one server?",
+    "What does the outage of the Web Shop cost per hour?",
 )
-_KG_IMPACT = "SELECT ?unit WHERE { ex:DBServer01 ex:impactsBusinessUnit ?unit }"
-_KG_DEPENDENTS = "SELECT ?asset WHERE { ?asset ex:dependsOn ex:FIN_DB } ORDER BY ?asset"
+_KG_TABLE = ("SELECT DISTINCT ?process WHERE { ex:CustomerMaster ex:impactsProcess ?process } ORDER BY ?process")
+_KG_SINGLE_SERVER = ('SELECT ?app (SAMPLE(?server) AS ?only) WHERE { ?app a ex:EnterpriseApplication ; '
+                     'ex:criticality "high" ; ex:hostedOn ?server } GROUP BY ?app '
+                     'HAVING (COUNT(DISTINCT ?server) = 1) ORDER BY ?app')
 
 
 def _kg_results(messages: list[BaseMessage]) -> tuple[str, dict[str, object], bool]:
@@ -454,50 +457,64 @@ def _kg_answer(text: str, facts: list[str]) -> str:
     return f"{text}{listed}\n\n{OFFLINE_NOTE}"
 
 
+def _kg_rows(result) -> list[dict]:
+    return result.get("rows", []) if isinstance(result, dict) else []
+
+
 def _kg_step(messages: list[BaseMessage]) -> str | AIMessage:
     question, results, has_schema = _kg_results(messages)
     if not has_schema:
         return _call("describe_schema")
     if question == KNOWLEDGE_GRAPH_SAMPLES[0]:
         if "find_entities" not in results:
-            return _call("find_entities", text="DBServer01")
+            return _call("find_entities", text="customer master")
         if "query" not in results:
-            return _call("query", sparql=_KG_IMPACT)
-        units = [row["unit"] for row in results["query"].get("rows", [])] if isinstance(results["query"], dict) else []
-        if not units:
-            return _kg_answer("The ontology shows no business unit affected by DBServer01.", [])
-        if "explain" not in results:
-            return _call("explain", subject="ex:DBServer01", property="ex:impactsBusinessUnit", object=units[0])
-        path = results["explain"].get("path", []) if isinstance(results["explain"], dict) else []
-        facts = [_kg_fact("ex:DBServer01", "ex:impactsBusinessUnit", u, True) for u in units]
-        facts += [_kg_fact(s["subject"], s["property"], s["object"], False) for s in path]
-        count = "1 business unit is" if len(units) == 1 else f"{len(units)} business units are"
+            return _call("query", sparql=_KG_TABLE)
+        processes = [row["process"] for row in _kg_rows(results["query"])]
+        if not processes:
+            return _kg_answer("The ontology shows no business process impacted by the customer master table.", [])
         return _kg_answer(
-            f"If DBServer01 fails, {count} affected: " + " and ".join(units) + ". No fact in the file says so; "
-            "the reasoner infers it from what DBServer01 hosts, what that supports, and who owns it. "
-            "The facts below show the chain for " + units[0] + ".", facts)
+            f"A change to the customer master table impacts {len(processes)} business processes: "
+            + ", ".join(processes) + ". No fact in the file says so; the reasoner follows which applications use "
+            "the table and which processes those applications support.",
+            [_kg_fact("ex:CustomerMaster", "ex:impactsProcess", p, True) for p in processes])
     if question == KNOWLEDGE_GRAPH_SAMPLES[1]:
         if "find_entities" not in results:
-            return _call("find_entities", text="Finance database")
+            return _call("find_entities", text="dbsrv01")
+        found = results["find_entities"].get("entities", []) if isinstance(results["find_entities"], dict) else []
+        if not found:
+            return _kg_answer("The ontology has no server called dbsrv01.", [])
+        server = found[0]["name"]
         if "query" not in results:
-            return _call("query", sparql=_KG_DEPENDENTS)
-        assets = [row["asset"] for row in results["query"].get("rows", [])] if isinstance(results["query"], dict) else []
-        if not assets:
-            return _kg_answer("Nothing in the ontology depends on the Finance database.", [])
+            return _call("query", sparql=f"SELECT DISTINCT ?unit WHERE {{ {server} ex:impactsBusinessUnit ?unit }} "
+                                         "ORDER BY ?unit")
+        units = [row["unit"] for row in _kg_rows(results["query"])]
+        if not units:
+            return _kg_answer(f"If dbsrv01 ({server}) fails, no business unit is affected.", [])
+        count = "1 business unit is" if len(units) == 1 else f"{len(units)} business units are"
         return _kg_answer(
-            f"{len(assets)} assets depend on the Finance database: " + " and ".join(assets) + ". The reasoner "
-            "infers these dependencies from what the database supports and contains.",
-            [_kg_fact(a, "ex:dependsOn", "ex:FIN_DB", True) for a in assets])
+            f"dbsrv01 is an alias of {server}. If it fails, {count} affected: " + ", ".join(units) + ". The "
+            "reasoner follows the databases it hosts to the applications they support, and to who owns them.",
+            [_kg_fact(server, "ex:impactsBusinessUnit", u, True) for u in units])
     if question == KNOWLEDGE_GRAPH_SAMPLES[2]:
+        if "query" not in results:
+            return _call("query", sparql=_KG_SINGLE_SERVER)
+        rows = _kg_rows(results["query"])
+        if not rows:
+            return _kg_answer("Every high-criticality application runs on more than one server.", [])
+        return _kg_answer(
+            f"{len(rows)} high-criticality applications run on only one server: "
+            + ", ".join(r["app"] for r in rows) + ". If that server fails, the application stops.",
+            [_kg_fact(r["app"], "ex:hostedOn", r["only"], False) for r in rows])
+    if question == KNOWLEDGE_GRAPH_SAMPLES[3]:
         schema = next((m for m in reversed(messages) if m.type == "tool" and m.name == "describe_schema"), None)
         text = _text_of(schema).lower() if schema is not None else ""
-        if "process" in text:
-            return _kg_answer("The ontology has a process concept, but this offline script only covers the "
+        if "cost" in text:
+            return _kg_answer("The ontology has a cost concept, but this offline script only covers the "
                               "shipped ontology. Unlock Live mode to ask about it.", [])
         return _kg_answer(
-            "The ontology doesn't model business processes, so it can't say which process a change to the AP "
-            "invoices table impacts. The closest things it models are business units and enterprise applications, "
-            "and the IT assets that support them.", [])
+            "The ontology doesn't model costs, so it can't say what a Web Shop outage costs per hour. It does "
+            "model which business processes and units the Web Shop supports, and how critical it is.", [])
     listed = "; ".join(f'"{q}"' for q in KNOWLEDGE_GRAPH_SAMPLES)
     return _fallback(f"I answer questions from the enterprise ontology. Try: {listed}.")
 

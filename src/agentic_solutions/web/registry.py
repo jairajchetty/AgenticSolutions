@@ -181,9 +181,10 @@ PATTERNS: dict[str, PatternSpec] = {
         _spec("knowledge_graph", "Knowledge Graph: answers from an ontology and a reasoner",
               "The agent answers from an OWL ontology through an MCP tool; a reasoner supplies the facts it implies.",
               "chat", _build_knowledge_graph, "knowledge_graph_agent",
-              ("Which business units are affected if DBServer01 fails?",
-               "What depends on the Finance database?",
-               "What business process is impacted by a change to the AP invoices table?"),
+              ("Which business processes are impacted if the customer master table changes?",
+               "Which business units are affected if dbsrv01 fails?",
+               "Which high-criticality applications run on only one server?",
+               "What does the outage of the Web Shop cost per hour?"),
               edge_labels=lambda limit: knowledge_graph.EDGE_LABELS, layout=knowledge_graph.LAYOUT),
     )
 }
