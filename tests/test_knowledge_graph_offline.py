@@ -47,25 +47,48 @@ def tool_text(messages):
     return " ".join(m.content for m in messages if m.type == "tool")
 
 
-async def test_impact_sample(run):
-    messages = await run(SAMPLES[0])
-    assert tools_called(messages) == ["describe_schema", "find_entities", "query", "explain"]
-    answer = messages[-1].content
-    assert "Finance" in answer
-    assert "- ex:DBServer01 ex:impactsBusinessUnit ex:FinanceBU (inferred)" in answer
+def inferred_objects(answer, subject, prop):
+    return [o for s_, p_, o, inferred in FACT.findall(answer) if s_ == subject and p_ == prop and inferred]
 
 
-async def test_dependents_sample(run):
+async def test_table_change_sample(run):  # Review Focus 3
+    answer = (await run(SAMPLES[0]))[-1].content
+    processes = inferred_objects(answer, "ex:CustomerMaster", "ex:impactsProcess")
+    assert len(processes) >= 3 and len(processes) == len(set(processes))
+    assert "Order to Cash" in answer or "ex:OrderToCash" in answer
+
+
+async def test_server_alias_sample(run):
     messages = await run(SAMPLES[1])
-    facts = {(s, o) for s, _p, o, _i in FACT.findall(messages[-1].content)}
-    assert {("ex:AP_INVOICES", "ex:FIN_DB"), ("ex:OracleERP", "ex:FIN_DB")} <= facts
+    lookups = [c["args"] for m in messages if m.type == "ai" for c in m.tool_calls
+               if c["name"] in ("find_entities", "describe_entity")]
+    assert any("dbsrv01" in str(a).lower() for a in lookups)
+    assert len(inferred_objects(messages[-1].content, "ex:DBServer01", "ex:impactsBusinessUnit")) >= 4
 
 
-async def test_not_modelled_sample(run):
-    messages = await run(SAMPLES[2])
+async def test_single_server_sample(run):
+    answer = (await run(SAMPLES[2]))[-1].content
+    hosted = {(s_, o) for s_, p_, o, _i in FACT.findall(answer) if p_ == "ex:hostedOn"}
+    apps = {a for a, _ in hosted}
+    assert len(apps) >= 2 and len(hosted) == len(apps)  # one server each
+    assert ("ex:GeneralLedger", "ex:erpapp01") in hosted
+
+
+async def test_samples_use_what_their_lookups_found(run):  # review minor 6/7, raised
+    table = await run(SAMPLES[0])
+    queries = [c["args"]["sparql"] for m in table if m.type == "ai" for c in m.tool_calls if c["name"] == "query"]
+    found = [m for m in table if m.type == "tool" and m.name == "find_entities"]
+    assert found and "ex:CustomerMaster" in found[0].content and "ex:CustomerMaster" in queries[0]
+    server = await run(SAMPLES[1])
+    lookups = [c for m in server if m.type == "ai" for c in m.tool_calls]
+    assert any(c["name"] == "describe_entity" and c["args"].get("entity") == "dbsrv01" for c in lookups)
+
+
+async def test_cost_not_modelled_sample(run):
+    messages = await run(SAMPLES[3])
     answer = messages[-1].content
     assert tools_called(messages)[0] == "describe_schema"
-    assert "doesn't model business processes" in answer and "Facts:" not in answer
+    assert "doesn't model costs" in answer and "Facts:" not in answer
 
 
 async def test_every_fact_comes_from_a_tool_result(run):
@@ -76,26 +99,26 @@ async def test_every_fact_comes_from_a_tool_result(run):
             assert s in seen and o in seen, (sample, s, p, o)
 
 
-HR_UNIT = """
-ex:HRBU a ex:BusinessUnit ; rdfs:label "Human Resources"@en .
-ex:PayrollApp a ex:EnterpriseApplication ; rdfs:label "Payroll"@en ; ex:ownedByBusinessUnit ex:HRBU .
-ex:FIN_DB ex:supportsApplication ex:PayrollApp .
+EXTRA_UNIT = """
+ex:LogisticsBU a ex:BusinessUnit ; rdfs:label "Logistics"@en .
+ex:FleetApp a ex:EnterpriseApplication ; rdfs:label "Fleet"@en ; ex:ownedByBusinessUnit ex:LogisticsBU ;
+    ex:criticality "low" ; ex:hostedOn ex:opsapp01 .
+ex:LEDGER_DB ex:supportsApplication ex:FleetApp .
 """
 
 
-async def test_impact_answer_follows_the_data(tmp_path):
+async def test_server_answer_follows_the_data(tmp_path):
     path = tmp_path / "enterprise.ttl"
-    path.write_text(ENTERPRISE.read_text() + HR_UNIT)
+    path.write_text(ENTERPRISE.read_text() + EXTRA_UNIT)
     store = OntologyStore(path)
     store.refresh()
     async with InProcessMcpClient(build_server(store), unavailable="Error: unavailable") as client:
         spec = PATTERNS["knowledge_graph"]
         graph = spec.build(BuildContext(offline_factory("knowledge_graph", 0), InMemorySaver(), make_guard(),
                                         ontology=client))
-        cfg = {"configurable": {"thread_id": "hr"}}
+        cfg = {"configurable": {"thread_id": "extra"}}
         await graph.ainvoke(spec.start_input(), cfg)
-        await graph.ainvoke(Command(resume=SAMPLES[0]), cfg)
+        await graph.ainvoke(Command(resume=SAMPLES[1]), cfg)
         answer = (await graph.aget_state(cfg)).values["messages"][-1].content
     body = answer.split("Facts:")[0]
-    assert "2 business units" in body and "ex:HRBU" in body and "ex:FinanceBU" in body
-    assert "the Finance business unit (" not in body
+    assert "6 business units" in body and "ex:LogisticsBU" in body

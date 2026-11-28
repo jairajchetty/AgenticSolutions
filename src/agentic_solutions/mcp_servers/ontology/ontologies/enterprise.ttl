@@ -113,8 +113,8 @@ ex:environment a owl:DatatypeProperty ;
 ex:FinanceBU a ex:BusinessUnit ;
     rdfs:label "Finance"@en .
 
-ex:OracleERP a ex:EnterpriseApplication ;
-    rdfs:label "Oracle ERP (production)"@en ;
+ex:FinanceERP a ex:EnterpriseApplication ;
+    rdfs:label "Finance ERP (production)"@en ;
     ex:ownedByBusinessUnit ex:FinanceBU ;
     ex:criticality "high" .
 
@@ -124,11 +124,11 @@ ex:DBServer01 a ex:Server ;
 
 ex:FIN_DB a ex:Database ;
     rdfs:label "Finance database"@en ;
-    ex:supportsApplication ex:OracleERP ;
+    ex:supportsApplication ex:FinanceERP ;
     ex:hostedOn ex:DBServer01 .
 
-ex:AP_INVOICES a ex:Table ;
-    rdfs:label "AP invoices"@en ;
+ex:SupplierInvoices a ex:Table ;
+    rdfs:label "Supplier invoices"@en ;
     ex:belongsToDatabase ex:FIN_DB .
 
 # A reasoner now also infers:
@@ -149,3 +149,575 @@ ex:ApplicationShape a sh:NodeShape ;
 ex:TableShape a sh:NodeShape ;
     sh:targetClass ex:Table ;
     sh:property [ sh:path ex:belongsToDatabase ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+#################################################
+# Business processes (added 2026-11-29)
+#################################################
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+ex:BusinessProcess a owl:Class ;
+    rdfs:label "Business process"@en ;
+    rdfs:comment "Something the business does, such as Order to Cash. Applications support processes; a business unit owns each process."@en .
+
+# Processes are neither IT assets nor business units. (A separate axiom, so the
+# original disjointness list above stays as it was.)
+[] a owl:AllDisjointClasses ;
+   owl:members ( ex:BusinessProcess ex:ITAsset ex:BusinessUnit ) .
+
+# "Table T is used by application A" = if T changes, A is affected.
+ex:usedByApplication a owl:ObjectProperty ;
+    rdfs:subPropertyOf ex:supports ;
+    rdfs:domain ex:Table ;
+    rdfs:range  ex:EnterpriseApplication ;
+    owl:inverseOf ex:usesTable ;
+    rdfs:label "used by application"@en .
+
+ex:usesTable a owl:ObjectProperty ;
+    rdfs:label "uses table"@en .
+
+# Deliberately NOT a sub-property of ex:supports: supports has range ITAsset, which
+# would make every process an IT asset. Processes are reached via ex:impactsProcess.
+ex:supportsProcess a owl:ObjectProperty ;
+    rdfs:subPropertyOf ex:impactsProcess ;
+    rdfs:domain ex:EnterpriseApplication ;
+    rdfs:range  ex:BusinessProcess ;
+    rdfs:label "supports process"@en .
+
+ex:processOwnedBy a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain ex:BusinessProcess ;
+    rdfs:range  ex:BusinessUnit ;
+    owl:inverseOf ex:ownsProcess ;
+    rdfs:label "process owned by"@en .
+
+ex:ownsProcess a owl:ObjectProperty ;
+    rdfs:label "owns process"@en .
+
+# An asset impacts a process if it supports (directly or transitively) an
+# application that supports the process.
+ex:impactsProcess a owl:ObjectProperty ;
+    rdfs:domain ex:ITAsset ;
+    rdfs:range  ex:BusinessProcess ;
+    owl:propertyChainAxiom ( ex:supports ex:supportsProcess ) ;
+    rdfs:label "impacts process"@en .
+
+ex:ProcessShape a sh:NodeShape ;
+    sh:targetClass ex:BusinessProcess ;
+    sh:property [ sh:path ex:processOwnedBy ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ex:BusinessUnit ] .
+
+#################################################
+# Example data (generated 2026-11-29; edit freely)
+# A fictional mid-size distributor. Deliberate gaps for SHACL: Legacy Billing has
+# no owner, the legacy database is not hosted, Access Management has no owner.
+#################################################
+
+# ---- Business units
+ex:HRBU a ex:BusinessUnit ;
+    rdfs:label "Human Resources"@en .
+ex:SalesBU a ex:BusinessUnit ;
+    rdfs:label "Sales"@en .
+ex:OperationsBU a ex:BusinessUnit ;
+    rdfs:label "Operations"@en .
+ex:ProcurementBU a ex:BusinessUnit ;
+    rdfs:label "Procurement"@en .
+ex:ITBU a ex:BusinessUnit ;
+    rdfs:label "IT"@en .
+
+# ---- Business processes
+ex:OrderToCash a ex:BusinessProcess ;
+    rdfs:label "Order to Cash"@en ;
+    ex:processOwnedBy ex:SalesBU .
+ex:ProcureToPay a ex:BusinessProcess ;
+    rdfs:label "Procure to Pay"@en ;
+    ex:processOwnedBy ex:ProcurementBU .
+ex:RecordToReport a ex:BusinessProcess ;
+    rdfs:label "Record to Report"@en ;
+    ex:processOwnedBy ex:FinanceBU .
+ex:Payroll a ex:BusinessProcess ;
+    rdfs:label "Payroll"@en ;
+    ex:processOwnedBy ex:HRBU .
+ex:HireToRetire a ex:BusinessProcess ;
+    rdfs:label "Hire to Retire"@en ;
+    ex:processOwnedBy ex:HRBU .
+ex:CustomerSupport a ex:BusinessProcess ;
+    rdfs:label "Customer Support"@en ;
+    ex:processOwnedBy ex:SalesBU .
+ex:InventoryManagement a ex:BusinessProcess ;
+    rdfs:label "Inventory Management"@en ;
+    ex:processOwnedBy ex:OperationsBU .
+ex:FinancialClose a ex:BusinessProcess ;
+    rdfs:label "Financial Close"@en ;
+    ex:processOwnedBy ex:FinanceBU .
+ex:ExpenseManagement a ex:BusinessProcess ;
+    rdfs:label "Expense Management"@en ;
+    ex:processOwnedBy ex:FinanceBU .
+ex:AccessManagement a ex:BusinessProcess ;
+    rdfs:label "Access Management"@en .
+
+# ---- Aliases and extra facts for the original individuals
+ex:DBServer01 skos:altLabel "dbsrv01"@en ;
+    skos:altLabel "dbsrv01.corp.local"@en .
+ex:FinanceERP skos:altLabel "ERP"@en .
+ex:FIN_DB skos:altLabel "finance db"@en .
+ex:FinanceERP ex:supportsProcess ex:RecordToReport ;
+    ex:supportsProcess ex:FinancialClose ;
+    ex:supportsProcess ex:ProcureToPay ;
+    ex:hostedOn ex:erpapp01 ;
+    ex:hostedOn ex:erpapp02 .
+
+# ---- Enterprise applications
+ex:GeneralLedger a ex:EnterpriseApplication ;
+    rdfs:label "General Ledger"@en ;
+    skos:altLabel "GL"@en ;
+    ex:ownedByBusinessUnit ex:FinanceBU ;
+    ex:criticality "high" ;
+    ex:supportsProcess ex:RecordToReport ;
+    ex:supportsProcess ex:FinancialClose ;
+    ex:hostedOn ex:erpapp01 .
+ex:HRCore a ex:EnterpriseApplication ;
+    rdfs:label "HR Core"@en ;
+    ex:ownedByBusinessUnit ex:HRBU ;
+    ex:criticality "high" ;
+    ex:supportsProcess ex:HireToRetire ;
+    ex:hostedOn ex:hrapp01 ;
+    ex:hostedOn ex:hrapp02 .
+ex:PayrollSystem a ex:EnterpriseApplication ;
+    rdfs:label "Payroll System"@en ;
+    ex:ownedByBusinessUnit ex:HRBU ;
+    ex:criticality "high" ;
+    ex:supportsProcess ex:Payroll ;
+    ex:hostedOn ex:hrapp01 .
+ex:CRM a ex:EnterpriseApplication ;
+    rdfs:label "Customer Relationship Management"@en ;
+    skos:altLabel "CRM"@en ;
+    ex:ownedByBusinessUnit ex:SalesBU ;
+    ex:criticality "high" ;
+    ex:supportsProcess ex:OrderToCash ;
+    ex:supportsProcess ex:CustomerSupport ;
+    ex:hostedOn ex:crmapp01 .
+ex:WebShop a ex:EnterpriseApplication ;
+    rdfs:label "Web Shop"@en ;
+    skos:altLabel "online store"@en ;
+    ex:ownedByBusinessUnit ex:SalesBU ;
+    ex:criticality "high" ;
+    ex:supportsProcess ex:OrderToCash ;
+    ex:hostedOn ex:web01 ;
+    ex:hostedOn ex:web02 .
+ex:ServiceDesk a ex:EnterpriseApplication ;
+    rdfs:label "Service Desk"@en ;
+    skos:altLabel "helpdesk"@en ;
+    ex:ownedByBusinessUnit ex:ITBU ;
+    ex:criticality "medium" ;
+    ex:supportsProcess ex:CustomerSupport ;
+    ex:supportsProcess ex:AccessManagement ;
+    ex:hostedOn ex:svcapp01 .
+ex:WarehouseManagement a ex:EnterpriseApplication ;
+    rdfs:label "Warehouse Management"@en ;
+    skos:altLabel "WMS"@en ;
+    ex:ownedByBusinessUnit ex:OperationsBU ;
+    ex:criticality "high" ;
+    ex:supportsProcess ex:InventoryManagement ;
+    ex:supportsProcess ex:OrderToCash ;
+    ex:hostedOn ex:opsapp01 ;
+    ex:hostedOn ex:opsapp02 .
+ex:ProcurementPortal a ex:EnterpriseApplication ;
+    rdfs:label "Procurement Portal"@en ;
+    ex:ownedByBusinessUnit ex:ProcurementBU ;
+    ex:criticality "medium" ;
+    ex:supportsProcess ex:ProcureToPay ;
+    ex:hostedOn ex:procapp01 .
+ex:ExpenseClaims a ex:EnterpriseApplication ;
+    rdfs:label "Expense Claims"@en ;
+    ex:ownedByBusinessUnit ex:FinanceBU ;
+    ex:criticality "low" ;
+    ex:supportsProcess ex:ExpenseManagement ;
+    ex:hostedOn ex:procapp01 .
+ex:DataWarehouse a ex:EnterpriseApplication ;
+    rdfs:label "Data Warehouse"@en ;
+    skos:altLabel "DWH"@en ;
+    ex:ownedByBusinessUnit ex:ITBU ;
+    ex:criticality "medium" ;
+    ex:supportsProcess ex:RecordToReport ;
+    ex:hostedOn ex:dwapp01 .
+ex:BIReporting a ex:EnterpriseApplication ;
+    rdfs:label "BI Reporting"@en ;
+    ex:ownedByBusinessUnit ex:FinanceBU ;
+    ex:criticality "low" ;
+    ex:supportsProcess ex:FinancialClose ;
+    ex:hostedOn ex:biapp01 .
+ex:IdentityDirectory a ex:EnterpriseApplication ;
+    rdfs:label "Identity Directory"@en ;
+    skos:altLabel "IdP"@en ;
+    ex:ownedByBusinessUnit ex:ITBU ;
+    ex:criticality "high" ;
+    ex:supportsProcess ex:AccessManagement ;
+    ex:hostedOn ex:idp01 .
+ex:Treasury a ex:EnterpriseApplication ;
+    rdfs:label "Treasury"@en ;
+    ex:ownedByBusinessUnit ex:FinanceBU ;
+    ex:criticality "medium" ;
+    ex:supportsProcess ex:FinancialClose ;
+    ex:hostedOn ex:erpapp02 .
+ex:TransportPlanning a ex:EnterpriseApplication ;
+    rdfs:label "Transport Planning"@en ;
+    ex:ownedByBusinessUnit ex:OperationsBU ;
+    ex:criticality "medium" ;
+    ex:supportsProcess ex:InventoryManagement ;
+    ex:hostedOn ex:opsapp02 .
+ex:SupplierPortal a ex:EnterpriseApplication ;
+    rdfs:label "Supplier Portal"@en ;
+    ex:ownedByBusinessUnit ex:ProcurementBU ;
+    ex:criticality "low" ;
+    ex:supportsProcess ex:ProcureToPay ;
+    ex:hostedOn ex:procapp01 .
+ex:Intranet a ex:EnterpriseApplication ;
+    rdfs:label "Intranet"@en ;
+    ex:ownedByBusinessUnit ex:ITBU ;
+    ex:criticality "low" ;
+    ex:hostedOn ex:web02 .
+ex:LegacyBilling a ex:EnterpriseApplication ;
+    rdfs:label "Legacy Billing"@en ;
+    ex:criticality "medium" ;
+    ex:supportsProcess ex:OrderToCash ;
+    ex:hostedOn ex:erpapp01 .
+
+# ---- Servers
+# DBServer01 (above) hosts several of the databases below: a single point of failure.
+ex:dbserver02 a ex:Server ;
+    rdfs:label "dbserver02"@en ;
+    ex:environment "production" ;
+    skos:altLabel "dbsrv02"@en .
+ex:dbserver03 a ex:Server ;
+    rdfs:label "dbserver03"@en ;
+    ex:environment "production" ;
+    skos:altLabel "dbsrv03"@en .
+ex:dbserver04 a ex:Server ;
+    rdfs:label "dbserver04"@en ;
+    ex:environment "production" ;
+    skos:altLabel "dbsrv04"@en .
+ex:dbserver05 a ex:Server ;
+    rdfs:label "dbserver05"@en ;
+    ex:environment "production" ;
+    skos:altLabel "dbsrv05"@en .
+ex:dbserver06 a ex:Server ;
+    rdfs:label "dbserver06"@en ;
+    ex:environment "production" ;
+    skos:altLabel "dbsrv06"@en .
+ex:dbserver07 a ex:Server ;
+    rdfs:label "dbserver07"@en ;
+    ex:environment "production" ;
+    skos:altLabel "dbsrv07"@en .
+ex:erpapp01 a ex:Server ;
+    rdfs:label "erpapp01"@en ;
+    ex:environment "production" .
+ex:erpapp02 a ex:Server ;
+    rdfs:label "erpapp02"@en ;
+    ex:environment "production" .
+ex:web01 a ex:Server ;
+    rdfs:label "web01"@en ;
+    ex:environment "production" .
+ex:web02 a ex:Server ;
+    rdfs:label "web02"@en ;
+    ex:environment "production" .
+ex:crmapp01 a ex:Server ;
+    rdfs:label "crmapp01"@en ;
+    ex:environment "production" .
+ex:hrapp01 a ex:Server ;
+    rdfs:label "hrapp01"@en ;
+    ex:environment "production" .
+ex:hrapp02 a ex:Server ;
+    rdfs:label "hrapp02"@en ;
+    ex:environment "production" .
+ex:opsapp01 a ex:Server ;
+    rdfs:label "opsapp01"@en ;
+    ex:environment "production" .
+ex:opsapp02 a ex:Server ;
+    rdfs:label "opsapp02"@en ;
+    ex:environment "production" .
+ex:idp01 a ex:Server ;
+    rdfs:label "idp01"@en ;
+    ex:environment "production" .
+ex:svcapp01 a ex:Server ;
+    rdfs:label "svcapp01"@en ;
+    ex:environment "production" .
+ex:procapp01 a ex:Server ;
+    rdfs:label "procapp01"@en ;
+    ex:environment "production" .
+ex:dwapp01 a ex:Server ;
+    rdfs:label "dwapp01"@en ;
+    ex:environment "production" .
+ex:biapp01 a ex:Server ;
+    rdfs:label "biapp01"@en ;
+    ex:environment "production" .
+ex:test01 a ex:Server ;
+    rdfs:label "test01"@en ;
+    ex:environment "test" .
+ex:test02 a ex:Server ;
+    rdfs:label "test02"@en ;
+    ex:environment "test" .
+ex:test03 a ex:Server ;
+    rdfs:label "test03"@en ;
+    ex:environment "test" .
+
+# ---- Databases
+ex:LEDGER_DB a ex:Database ;
+    rdfs:label "General ledger database"@en ;
+    ex:hostedOn ex:DBServer01 ;
+    ex:supportsApplication ex:GeneralLedger ;
+    ex:supportsApplication ex:BIReporting .
+ex:CRM_DB a ex:Database ;
+    rdfs:label "CRM database"@en ;
+    ex:hostedOn ex:DBServer01 ;
+    ex:supportsApplication ex:CRM .
+ex:WMS_DB a ex:Database ;
+    rdfs:label "Warehouse database"@en ;
+    ex:hostedOn ex:DBServer01 ;
+    ex:supportsApplication ex:WarehouseManagement ;
+    ex:supportsApplication ex:TransportPlanning .
+ex:HR_DB a ex:Database ;
+    rdfs:label "HR database"@en ;
+    ex:hostedOn ex:DBServer01 ;
+    ex:supportsApplication ex:HRCore .
+ex:PAYROLL_DB a ex:Database ;
+    rdfs:label "Payroll database"@en ;
+    ex:hostedOn ex:dbserver02 ;
+    ex:supportsApplication ex:PayrollSystem .
+ex:TREASURY_DB a ex:Database ;
+    rdfs:label "Treasury database"@en ;
+    ex:hostedOn ex:dbserver02 ;
+    ex:supportsApplication ex:Treasury .
+ex:WEBSHOP_DB a ex:Database ;
+    rdfs:label "Web shop database"@en ;
+    ex:hostedOn ex:dbserver03 ;
+    ex:supportsApplication ex:WebShop .
+ex:SERVICEDESK_DB a ex:Database ;
+    rdfs:label "Service desk database"@en ;
+    ex:hostedOn ex:dbserver04 ;
+    ex:supportsApplication ex:ServiceDesk .
+ex:PROCURE_DB a ex:Database ;
+    rdfs:label "Procurement database"@en ;
+    ex:hostedOn ex:dbserver04 ;
+    ex:supportsApplication ex:ProcurementPortal ;
+    ex:supportsApplication ex:SupplierPortal ;
+    ex:supportsApplication ex:ExpenseClaims .
+ex:DW_DB a ex:Database ;
+    rdfs:label "Data warehouse database"@en ;
+    ex:hostedOn ex:dbserver05 ;
+    ex:supportsApplication ex:DataWarehouse ;
+    ex:supportsApplication ex:BIReporting .
+ex:IDENTITY_DB a ex:Database ;
+    rdfs:label "Identity database"@en ;
+    ex:hostedOn ex:dbserver06 ;
+    ex:supportsApplication ex:IdentityDirectory ;
+    ex:supportsApplication ex:Intranet .
+ex:MASTERDATA_DB a ex:Database ;
+    rdfs:label "Master data database"@en ;
+    ex:hostedOn ex:dbserver07 .
+ex:LEGACY_DB a ex:Database ;
+    rdfs:label "Legacy billing database"@en ;
+    ex:supportsApplication ex:LegacyBilling .
+
+# ---- Tables
+ex:CustomerInvoices a ex:Table ;
+    rdfs:label "Customer invoices"@en ;
+    ex:belongsToDatabase ex:FIN_DB ;
+    ex:usedByApplication ex:FinanceERP .
+ex:PAYMENTS a ex:Table ;
+    rdfs:label "Payments"@en ;
+    ex:belongsToDatabase ex:FIN_DB ;
+    ex:usedByApplication ex:FinanceERP ;
+    ex:usedByApplication ex:Treasury .
+ex:VENDORS a ex:Table ;
+    rdfs:label "Vendors"@en ;
+    ex:belongsToDatabase ex:FIN_DB ;
+    ex:usedByApplication ex:FinanceERP ;
+    ex:usedByApplication ex:ProcurementPortal .
+ex:COST_CENTRES a ex:Table ;
+    rdfs:label "Cost Centres"@en ;
+    ex:belongsToDatabase ex:FIN_DB ;
+    ex:usedByApplication ex:FinanceERP ;
+    ex:usedByApplication ex:ExpenseClaims .
+ex:Journals a ex:Table ;
+    rdfs:label "Journals"@en ;
+    ex:belongsToDatabase ex:LEDGER_DB .
+ex:ChartOfAccounts a ex:Table ;
+    rdfs:label "Chart of accounts"@en ;
+    ex:belongsToDatabase ex:LEDGER_DB .
+ex:AccountingPeriods a ex:Table ;
+    rdfs:label "Accounting periods"@en ;
+    ex:belongsToDatabase ex:LEDGER_DB .
+ex:AccountBalances a ex:Table ;
+    rdfs:label "Account balances"@en ;
+    ex:belongsToDatabase ex:LEDGER_DB .
+ex:CRM_ACCOUNTS a ex:Table ;
+    rdfs:label "Crm Accounts"@en ;
+    ex:belongsToDatabase ex:CRM_DB .
+ex:CRM_CONTACTS a ex:Table ;
+    rdfs:label "Crm Contacts"@en ;
+    ex:belongsToDatabase ex:CRM_DB .
+ex:CRM_CASES a ex:Table ;
+    rdfs:label "Crm Cases"@en ;
+    ex:belongsToDatabase ex:CRM_DB .
+ex:CRM_OPPORTUNITIES a ex:Table ;
+    rdfs:label "Crm Opportunities"@en ;
+    ex:belongsToDatabase ex:CRM_DB .
+ex:CRM_QUOTES a ex:Table ;
+    rdfs:label "Crm Quotes"@en ;
+    ex:belongsToDatabase ex:CRM_DB .
+ex:STOCK_LEVELS a ex:Table ;
+    rdfs:label "Stock Levels"@en ;
+    ex:belongsToDatabase ex:WMS_DB .
+ex:PICK_LISTS a ex:Table ;
+    rdfs:label "Pick Lists"@en ;
+    ex:belongsToDatabase ex:WMS_DB .
+ex:SHIPMENTS a ex:Table ;
+    rdfs:label "Shipments"@en ;
+    ex:belongsToDatabase ex:WMS_DB ;
+    ex:usedByApplication ex:WarehouseManagement ;
+    ex:usedByApplication ex:TransportPlanning .
+ex:LOCATIONS a ex:Table ;
+    rdfs:label "Locations"@en ;
+    ex:belongsToDatabase ex:WMS_DB .
+ex:ROUTES a ex:Table ;
+    rdfs:label "Routes"@en ;
+    ex:belongsToDatabase ex:WMS_DB .
+ex:EMPLOYEES a ex:Table ;
+    rdfs:label "Employees"@en ;
+    ex:belongsToDatabase ex:HR_DB ;
+    ex:usedByApplication ex:HRCore ;
+    ex:usedByApplication ex:PayrollSystem .
+ex:POSITIONS a ex:Table ;
+    rdfs:label "Positions"@en ;
+    ex:belongsToDatabase ex:HR_DB .
+ex:ABSENCES a ex:Table ;
+    rdfs:label "Absences"@en ;
+    ex:belongsToDatabase ex:HR_DB .
+ex:CONTRACTS a ex:Table ;
+    rdfs:label "Contracts"@en ;
+    ex:belongsToDatabase ex:HR_DB .
+ex:TRAINING_RECORDS a ex:Table ;
+    rdfs:label "Training Records"@en ;
+    ex:belongsToDatabase ex:HR_DB .
+ex:PAY_RUNS a ex:Table ;
+    rdfs:label "Pay Runs"@en ;
+    ex:belongsToDatabase ex:PAYROLL_DB .
+ex:PAY_SLIPS a ex:Table ;
+    rdfs:label "Pay Slips"@en ;
+    ex:belongsToDatabase ex:PAYROLL_DB .
+ex:TAX_CODES a ex:Table ;
+    rdfs:label "Tax Codes"@en ;
+    ex:belongsToDatabase ex:PAYROLL_DB .
+ex:BANK_DETAILS a ex:Table ;
+    rdfs:label "Bank Details"@en ;
+    ex:belongsToDatabase ex:PAYROLL_DB ;
+    ex:usedByApplication ex:PayrollSystem .
+ex:CASH_POSITIONS a ex:Table ;
+    rdfs:label "Cash Positions"@en ;
+    ex:belongsToDatabase ex:TREASURY_DB .
+ex:FX_RATES a ex:Table ;
+    rdfs:label "Fx Rates"@en ;
+    ex:belongsToDatabase ex:TREASURY_DB .
+ex:BANK_ACCOUNTS a ex:Table ;
+    rdfs:label "Bank Accounts"@en ;
+    ex:belongsToDatabase ex:TREASURY_DB .
+ex:CARTS a ex:Table ;
+    rdfs:label "Carts"@en ;
+    ex:belongsToDatabase ex:WEBSHOP_DB .
+ex:WEB_ORDERS a ex:Table ;
+    rdfs:label "Web Orders"@en ;
+    ex:belongsToDatabase ex:WEBSHOP_DB ;
+    ex:usedByApplication ex:WebShop ;
+    ex:usedByApplication ex:WarehouseManagement .
+ex:PROMOTIONS a ex:Table ;
+    rdfs:label "Promotions"@en ;
+    ex:belongsToDatabase ex:WEBSHOP_DB .
+ex:SESSIONS a ex:Table ;
+    rdfs:label "Sessions"@en ;
+    ex:belongsToDatabase ex:WEBSHOP_DB .
+ex:PRODUCT_REVIEWS a ex:Table ;
+    rdfs:label "Product Reviews"@en ;
+    ex:belongsToDatabase ex:WEBSHOP_DB .
+ex:TICKETS a ex:Table ;
+    rdfs:label "Tickets"@en ;
+    ex:belongsToDatabase ex:SERVICEDESK_DB .
+ex:SLAS a ex:Table ;
+    rdfs:label "Slas"@en ;
+    ex:belongsToDatabase ex:SERVICEDESK_DB .
+ex:KNOWLEDGE_ARTICLES a ex:Table ;
+    rdfs:label "Knowledge Articles"@en ;
+    ex:belongsToDatabase ex:SERVICEDESK_DB .
+ex:PURCHASE_ORDERS a ex:Table ;
+    rdfs:label "Purchase Orders"@en ;
+    ex:belongsToDatabase ex:PROCURE_DB .
+ex:REQUISITIONS a ex:Table ;
+    rdfs:label "Requisitions"@en ;
+    ex:belongsToDatabase ex:PROCURE_DB .
+ex:EXPENSE_REPORTS a ex:Table ;
+    rdfs:label "Expense Reports"@en ;
+    ex:belongsToDatabase ex:PROCURE_DB .
+ex:CONTRACT_TERMS a ex:Table ;
+    rdfs:label "Contract Terms"@en ;
+    ex:belongsToDatabase ex:PROCURE_DB .
+ex:INVOICE_MATCHES a ex:Table ;
+    rdfs:label "Invoice Matches"@en ;
+    ex:belongsToDatabase ex:PROCURE_DB .
+ex:FACT_SALES a ex:Table ;
+    rdfs:label "Fact Sales"@en ;
+    ex:belongsToDatabase ex:DW_DB ;
+    ex:usedByApplication ex:DataWarehouse ;
+    ex:usedByApplication ex:BIReporting .
+ex:FACT_FINANCE a ex:Table ;
+    rdfs:label "Fact Finance"@en ;
+    ex:belongsToDatabase ex:DW_DB .
+ex:DIM_CUSTOMER a ex:Table ;
+    rdfs:label "Dim Customer"@en ;
+    ex:belongsToDatabase ex:DW_DB .
+ex:DIM_PRODUCT a ex:Table ;
+    rdfs:label "Dim Product"@en ;
+    ex:belongsToDatabase ex:DW_DB .
+ex:DIM_TIME a ex:Table ;
+    rdfs:label "Dim Time"@en ;
+    ex:belongsToDatabase ex:DW_DB .
+ex:USERS a ex:Table ;
+    rdfs:label "Users"@en ;
+    ex:belongsToDatabase ex:IDENTITY_DB ;
+    ex:usedByApplication ex:IdentityDirectory ;
+    ex:usedByApplication ex:ServiceDesk .
+ex:GROUPS a ex:Table ;
+    rdfs:label "Groups"@en ;
+    ex:belongsToDatabase ex:IDENTITY_DB .
+ex:ROLE_ASSIGNMENTS a ex:Table ;
+    rdfs:label "Role Assignments"@en ;
+    ex:belongsToDatabase ex:IDENTITY_DB .
+ex:CustomerMaster a ex:Table ;
+    rdfs:label "Customer Master"@en ;
+    ex:belongsToDatabase ex:MASTERDATA_DB ;
+    ex:usedByApplication ex:CRM ;
+    ex:usedByApplication ex:WebShop ;
+    ex:usedByApplication ex:FinanceERP ;
+    ex:usedByApplication ex:LegacyBilling .
+ex:ProductMaster a ex:Table ;
+    rdfs:label "Product Master"@en ;
+    ex:belongsToDatabase ex:MASTERDATA_DB ;
+    ex:usedByApplication ex:WebShop ;
+    ex:usedByApplication ex:WarehouseManagement ;
+    ex:usedByApplication ex:CRM .
+ex:SupplierMaster a ex:Table ;
+    rdfs:label "Supplier Master"@en ;
+    ex:belongsToDatabase ex:MASTERDATA_DB ;
+    ex:usedByApplication ex:ProcurementPortal ;
+    ex:usedByApplication ex:SupplierPortal ;
+    ex:usedByApplication ex:FinanceERP .
+ex:PriceLists a ex:Table ;
+    rdfs:label "Price Lists"@en ;
+    ex:belongsToDatabase ex:MASTERDATA_DB ;
+    ex:usedByApplication ex:WebShop ;
+    ex:usedByApplication ex:CRM .
+ex:LEGACY_INVOICES a ex:Table ;
+    rdfs:label "Legacy Invoices"@en ;
+    ex:belongsToDatabase ex:LEGACY_DB ;
+    ex:usedByApplication ex:LegacyBilling .
+ex:LEGACY_CUSTOMERS a ex:Table ;
+    rdfs:label "Legacy Customers"@en ;
+    ex:belongsToDatabase ex:LEGACY_DB ;
+    ex:usedByApplication ex:LegacyBilling .
+ex:SupplierInvoices ex:usedByApplication ex:FinanceERP .

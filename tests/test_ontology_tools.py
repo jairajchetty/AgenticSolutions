@@ -38,7 +38,7 @@ def test_schema_lists_classes_and_properties_with_characteristics(ent):
     assert schema["ontology"]["label"] == "Enterprise IT dependency ontology"
     classes = by_name(schema["classes"])
     assert {"ex:Server", "ex:Database", "ex:Table", "ex:BusinessUnit"} <= set(classes)
-    assert classes["ex:Database"]["instances"] == 1
+    assert classes["ex:Database"]["instances"] == 14
     props = by_name(schema["properties"])
     assert props["ex:supports"]["transitive"] is True
     assert props["ex:supports"]["inverse"] == "ex:dependsOn"
@@ -87,9 +87,9 @@ Q = "PREFIX ex: <http://example.com/enterprise#> SELECT ?u WHERE { ex:DBServer01
 
 
 def test_select_uses_inferred_graph_by_default(ent):
-    assert ent.query(Q)["rows"] == [{"u": "ex:FinanceBU"}]
+    assert {"u": "ex:FinanceBU"} in ent.query(Q)["rows"]
     assert ent.query(Q, inferred=False)["rows"] == []
-    assert ent.query("PREFIX ex: <http://example.com/enterprise#> ASK { ex:FIN_DB ex:supports ex:OracleERP }") == {
+    assert ent.query("PREFIX ex: <http://example.com/enterprise#> ASK { ex:FIN_DB ex:supports ex:FinanceERP }") == {
         "boolean": True}
 
 
@@ -118,8 +118,8 @@ def test_explain_an_inferred_fact(ent):
     assert e["holds"] is True and e["inferred"] is True
     assert [(s["subject"], s["property"], s["object"], s["reversed"]) for s in e["path"]] == [
         ("ex:FIN_DB", "ex:hostedOn", "ex:DBServer01", True),
-        ("ex:FIN_DB", "ex:supportsApplication", "ex:OracleERP", False),
-        ("ex:OracleERP", "ex:ownedByBusinessUnit", "ex:FinanceBU", False)]
+        ("ex:FIN_DB", "ex:supportsApplication", "ex:FinanceERP", False),
+        ("ex:FinanceERP", "ex:ownedByBusinessUnit", "ex:FinanceBU", False)]
     text = " ".join(e["axioms"])
     for needle in ("inverse", "sub-property", "transitive", "chain"):
         assert needle in text, needle
@@ -128,7 +128,7 @@ def test_explain_an_inferred_fact(ent):
 def test_explain_plain_answers(ent):  # Review Focus 4
     stated = ent.explain("ex:FIN_DB", "ex:hostedOn", "ex:DBServer01")
     assert stated["holds"] is True and stated["inferred"] is False and len(stated["path"]) == 1
-    false = ent.explain("ex:OracleERP", "ex:impactsBusinessUnit", "ex:FinanceBU")
+    false = ent.explain("ex:FinanceERP", "ex:impactsBusinessUnit", "ex:FinanceBU")
     assert false["holds"] is False and false["path"] == []
 
 
@@ -140,11 +140,12 @@ def test_explain_is_generic(fam):
 # ---------------------------------------------------------------- validate
 
 def test_validate(ent, tmp_path):
-    assert ent.validate() == {"shapes": 3, "conforms": True, "violations": []}
+    shipped = ent.validate()  # the shipped file has three deliberate gaps (test_enterprise_ontology)
+    assert shipped["shapes"] == 4 and shipped["conforms"] is False and len(shipped["violations"]) == 3
     path = tmp_path / "broken.ttl"
-    path.write_text(re.sub(r"\n\s*ex:hostedOn ex:DBServer01 \.", " .", ENTERPRISE.read_text()))
+    path.write_text(re.sub(r"\n\s*ex:hostedOn ex:DBServer01 \.", " .", ENTERPRISE.read_text(), count=1))
     result = loaded(path).validate()
-    assert result["conforms"] is False and [v["focus"] for v in result["violations"]] == ["ex:FIN_DB"]
+    assert "ex:FIN_DB" in [v["focus"] for v in result["violations"]] and len(result["violations"]) == 4
 
 
 def test_validate_without_shapes(tmp_path):  # Review Focus 5
@@ -231,3 +232,54 @@ def test_reasoner_limit_is_shorter_than_the_client_timeout():  # review Importan
     from agentic_solutions.mcp_servers.ontology.graph import REASON_TIMEOUT_S
 
     assert REASON_TIMEOUT_S <= TIMEOUT_S - 10
+
+
+# ---------------------------------------------------------------- aliases
+
+def test_find_matches_aliases_and_every_label():  # Review Focus 2
+    store = loaded(FAMILY)
+    assert [e["name"] for e in store.find("hank")] == ["fam:Henry"]
+    assert [e["name"] for e in store.find("smith")] == ["fam:Iris"]
+    assert "Hank" in store.find("hank")[0]["aliases"]
+
+
+def test_resolve_accepts_aliases():
+    d = loaded(FAMILY).describe("Hank")
+    assert d["entity"] == "fam:Henry" and "Hank" in d["aliases"]
+    assert loaded(FAMILY).describe("iris smith")["entity"] == "fam:Iris"
+
+
+def test_shared_alias_is_ambiguous(tmp_path):  # Review Focus 1
+    path = tmp_path / "family.ttl"
+    path.write_text(FAMILY.read_text() + '\nfam:Jack skos:altLabel "Hank"@en .\n')
+    with pytest.raises(ValueError, match="several") as err:
+        loaded(path).describe("Hank")
+    assert "fam:Henry" in str(err.value) and "fam:Jack" in str(err.value)
+
+
+def test_skos_is_not_listed_as_an_ontology_property():
+    names = {p["name"] for p in loaded(FAMILY).schema()["properties"]}
+    assert not any(n.startswith("skos:") for n in names), names
+
+
+def test_skos_relations_stay_visible(tmp_path):  # review Important 1
+    store = write(tmp_path, "taxonomy.ttl", """@prefix t: <http://example.org/t#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+t:Animal a owl:Class . t:Dog a t:Animal ; skos:prefLabel "Dog"@en ; skos:broader t:Mammal .
+t:Mammal a t:Animal ; skos:prefLabel "Mammal"@en .
+""")
+    d = store.describe("Dog")  # found by skos:prefLabel
+    assert {"property": "skos:broader", "value": "t:Mammal", "inferred": False} in d["outgoing"]
+    assert "skos:broader" in {p["name"] for p in store.schema()["properties"]}
+    assert "skos:prefLabel" not in {p["name"] for p in store.schema()["properties"]}
+
+
+def test_contradictions_are_reported(tmp_path):  # review Important 2
+    store = write(tmp_path, "clash.ttl", """@prefix : <http://example.org/c#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+:A a owl:Class . :B a owl:Class . [] a owl:AllDisjointClasses ; owl:members ( :A :B ) .
+:x a :A , :B .
+""")
+    assert store.status["inconsistencies"] and "Disjoint" in store.status["inconsistencies"][0]
+    assert loaded(FAMILY).status["inconsistencies"] == []

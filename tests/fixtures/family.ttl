@@ -3,6 +3,7 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix owl:  <http://www.w3.org/2002/07/owl#> .
 @prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 # A small, unrelated ontology: the Knowledge Graph tools must work on it unchanged.
 <http://example.org/family> a owl:Ontology ; rdfs:label "Family tree"@en ; owl:versionInfo "1" .
@@ -19,8 +20,8 @@ fam:parentOf a owl:ObjectProperty ; rdfs:subPropertyOf fam:ancestorOf ;
 fam:childOf a owl:ObjectProperty ; rdfs:label "child of"@en .
 
 fam:Grace a fam:Woman ; rdfs:label "Grace"@en ; fam:parentOf fam:Henry .
-fam:Henry a fam:Man ; rdfs:label "Henry"@en ; fam:parentOf fam:Iris .
-fam:Iris a fam:Woman ; rdfs:label "Iris"@en .
+fam:Henry a fam:Man ; rdfs:label "Henry"@en ; skos:altLabel "Hank"@en ; fam:parentOf fam:Iris .
+fam:Iris a fam:Woman ; rdfs:label "Iris"@en , "Iris Smith"@en .
 fam:Jack a fam:Man ; rdfs:label "Jack"@en .
 
 fam:PersonShape a sh:NodeShape ;

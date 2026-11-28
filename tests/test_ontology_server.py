@@ -33,11 +33,12 @@ async def test_every_tool_answers(client):
     described = await client.call("describe_entity", {"entity": "ex:DBServer01"})
     assert described["entity"] == "ex:DBServer01"
     rows = await client.call("query", {"sparql": "SELECT ?u WHERE { ex:DBServer01 ex:impactsBusinessUnit ?u }"})
-    assert rows["rows"] == [{"u": "ex:FinanceBU"}]
+    assert {"u": "ex:FinanceBU"} in rows["rows"]
     why = await client.call("explain", {"subject": "ex:DBServer01", "property": "ex:impactsBusinessUnit",
                                         "object": "ex:FinanceBU"})
     assert why["inferred"] is True and len(why["path"]) == 3
-    assert (await client.call("validate", {}))["conforms"] is True
+    checked = await client.call("validate", {})  # the shipped file has three deliberate gaps
+    assert checked["conforms"] is False and len(checked["violations"]) == 3
 
 
 async def test_errors_are_plain(client):
@@ -59,9 +60,9 @@ async def test_file_edits_show_on_the_next_call(tmp_path):
     path = tmp_path / "enterprise.ttl"
     shutil.copy(ENTERPRISE, path)
     async with await connect(path) as c:
-        assert not (await c.call("find_entities", {"text": "procurement"}))["entities"]
-        path.write_text(path.read_text() + '\nex:ProcurementBU a ex:BusinessUnit ; rdfs:label "Procurement"@en .\n')
-        assert (await c.call("find_entities", {"text": "procurement"}))["entities"]
+        assert not (await c.call("find_entities", {"text": "logistics"}))["entities"]
+        path.write_text(path.read_text() + '\nex:LogisticsBU a ex:BusinessUnit ; rdfs:label "Logistics"@en .\n')
+        assert (await c.call("find_entities", {"text": "logistics"}))["entities"]
 
 
 async def test_unavailable_ontology_says_so(tmp_path):
@@ -98,3 +99,12 @@ async def test_reasoning_fallback_is_reported_on_every_tool(monkeypatch):  # rev
     async with await connect(ENTERPRISE) as c:
         result = await c.call("describe_entity", {"entity": "ex:DBServer01"})
     assert result["ontology_status"]["reasoning"] == "none"
+
+
+
+async def test_contradictions_are_reported_on_every_tool(tmp_path):  # review Important 2
+    path = tmp_path / "enterprise.ttl"
+    path.write_text(ENTERPRISE.read_text() + "\nex:FIN_DB a ex:Server .\n")  # a database that is also a server
+    async with await connect(path) as c:
+        result = await c.call("describe_entity", {"entity": "ex:FIN_DB"})
+    assert result["ontology_status"]["inconsistencies"]

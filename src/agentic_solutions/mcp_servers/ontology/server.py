@@ -65,7 +65,7 @@ def build_server(store: OntologyStore, *, host: str = "127.0.0.1", port: int = 8
             result = await anyio.to_thread.run_sync(call)
         except ValueError as err:
             raise ToolError(str(err)) from err
-        degraded = store.status["error"] or store.status["reasoning"] != "owl2rl"
+        degraded = store.status["error"] or store.status["reasoning"] != "owl2rl" or store.status["inconsistencies"]
         if degraded and isinstance(result, dict):
             result = {**result, "ontology_status": dict(store.status)}
         return result

@@ -20,7 +20,7 @@ import owlrl
 from pyshacl import validate as shacl_validate
 from rdflib import OWL, RDF, RDFS, BNode, Graph, Literal, URIRef
 from rdflib.collection import Collection
-from rdflib.namespace import SH, XSD
+from rdflib.namespace import SH, SKOS, XSD
 from rdflib.plugins.sparql import prepareQuery
 
 REASON_TIMEOUT_S = 20  # well under the MCP client's 30 s, so a slow reload is not reported as unavailable
@@ -34,6 +34,13 @@ MAX_PATH = 6
 _REASONING = threading.Lock()
 _TARGETS = (SH.targetClass, SH.targetNode, SH.targetSubjectsOf, SH.targetObjectsOf)
 _STANDARD = tuple(str(ns) for ns in (RDF, RDFS, OWL, XSD, SH))
+# Properties that name an entity rather than relate it: read as names, not listed as relations.
+_LABELS = (RDFS.label, SKOS.prefLabel)
+_ALIASES = (SKOS.altLabel, SKOS.hiddenLabel)
+_NAMING = _LABELS + _ALIASES
+_ERROR = URIRef("http://www.daml.org/2002/03/agents/agent-ont#ErrorMessage")  # how owlrl reports a clash
+_ERROR_TEXT = URIRef("http://www.daml.org/2002/03/agents/agent-ont#error")
+MAX_REPORTED_INCONSISTENCIES = 10
 _CLASS_TYPES = (OWL.Class, RDFS.Class)
 _PROPERTY_TYPES = (OWL.ObjectProperty, OWL.DatatypeProperty, OWL.AnnotationProperty, RDF.Property)
 
@@ -49,7 +56,7 @@ class OntologyStore:
         self._properties: set[URIRef] = set()
         self._query_lock = threading.Lock()  # one query at a time, including one that timed out
         self.status = {"file": self.path.name, "loaded_at": None, "stated_triples": 0, "inferred_triples": 0,
-                       "error": None, "reasoning": "none"}
+                       "error": None, "reasoning": "none", "inconsistencies": []}
 
     @property
     def available(self) -> bool:
@@ -78,11 +85,14 @@ class OntologyStore:
         self.stated, self.inferred = stated, inferred
         self._classes = {s for t in _CLASS_TYPES for s in stated.subjects(RDF.type, t) if isinstance(s, URIRef)}
         declared = {s for t in _PROPERTY_TYPES for s in stated.subjects(RDF.type, t) if isinstance(s, URIRef)}
-        used = {p for p in stated.predicates() if isinstance(p, URIRef) and not str(p).startswith(_STANDARD)}
+        used = {p for p in stated.predicates()
+                if isinstance(p, URIRef) and not str(p).startswith(_STANDARD) and p not in _NAMING}
         self._properties = declared | used
         self._loaded = True
+        clashes = sorted({str(inferred.value(e, _ERROR_TEXT)) for e in inferred.subjects(RDF.type, _ERROR)})
         self.status.update(loaded_at=time.strftime("%Y-%m-%dT%H:%M:%S"), stated_triples=len(stated),
-                           inferred_triples=len(inferred), error=None, reasoning=reasoning)
+                           inferred_triples=len(inferred), error=None, reasoning=reasoning,
+                           inconsistencies=clashes[:MAX_REPORTED_INCONSISTENCIES])
 
     # ------------------------------------------------------------------ naming
 
@@ -102,8 +112,19 @@ class OntologyStore:
         return str(term)
 
     def label(self, term) -> str | None:
-        value = self.stated.value(term, RDFS.label)
-        return str(value) if value is not None else None
+        """The entity's main name: its first label (rdfs:label or skos:prefLabel, sorted)."""
+        labels = sorted({str(o) for prop in _LABELS for o in self.stated.objects(term, prop)})
+        return labels[0] if labels else None
+
+    def names(self, term) -> list[str]:
+        """Every name an entity goes by: its rdfs:labels, then its skos:altLabel aliases."""
+        labels = sorted({str(o) for prop in _LABELS for o in self.stated.objects(term, prop)})
+        aliases = sorted({str(o) for prop in _ALIASES for o in self.stated.objects(term, prop)} - set(labels))
+        return labels + aliases
+
+    def aliases(self, term) -> list[str]:
+        first = self.label(term)
+        return [n for n in self.names(term) if n != first]
 
     def _known(self, term: URIRef) -> bool:
         """Used anywhere: as a subject, object or predicate, stated or inferred (so rdf:type
@@ -128,7 +149,8 @@ class OntologyStore:
             if term is not None and self._known(term):
                 return term
         wanted = text.lower()
-        matches = sorted({s for s, o in self.stated.subject_objects(RDFS.label)
+        matches = sorted({s for prop in _NAMING
+                          for s, o in self.stated.subject_objects(prop)
                           if isinstance(s, URIRef) and str(o).lower() == wanted}
                          | {s for s in set(self.stated.subjects()) | set(self.stated.objects())
                             if isinstance(s, URIRef) and _local(s).lower() == wanted})
@@ -202,8 +224,8 @@ class OntologyStore:
         if not 1 <= int(limit) <= 50:
             raise ValueError("limit must be 1 to 50.")
         hits = [e for e in sorted(self._entities())
-                if wanted in _local(e).lower() or wanted in (self.label(e) or "").lower()]
-        return [{"name": self.compact(e), "label": self.label(e),
+                if wanted in _local(e).lower() or any(wanted in n.lower() for n in self.names(e))]
+        return [{"name": self.compact(e), "label": self.label(e), "aliases": self.aliases(e),
                  "types": self._names(o for o in self.stated.objects(e, RDF.type) if o in self._classes)}
                 for e in hits[:int(limit)]]
 
@@ -214,11 +236,12 @@ class OntologyStore:
                  for o in sorted(inf.objects(term, RDF.type)) if o in self._classes]
         outgoing = [{"property": self.compact(p), "value": self.compact(o), "inferred": (term, p, o) not in g}
                     for p, o in sorted(inf.predicate_objects(term))
-                    if p not in (RDF.type, RDFS.label) and self.is_reported((term, p, o))]
+                    if p != RDF.type and p not in _NAMING and self.is_reported((term, p, o))]
         incoming = [{"subject": self.compact(s), "property": self.compact(p), "inferred": (s, p, term) not in g}
                     for s, p in sorted(inf.subject_predicates(term))
                     if p != RDF.type and self.is_reported((s, p, term))]
-        return {"entity": self.compact(term), "label": self.label(term), "types": types,
+        return {"entity": self.compact(term), "label": self.label(term), "aliases": self.aliases(term),
+                "types": types,
                 "outgoing": outgoing, "incoming": incoming}
 
     def query(self, sparql: str, inferred: bool = True) -> dict:
