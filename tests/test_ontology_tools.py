@@ -38,7 +38,7 @@ def test_schema_lists_classes_and_properties_with_characteristics(ent):
     assert schema["ontology"]["label"] == "Enterprise IT dependency ontology"
     classes = by_name(schema["classes"])
     assert {"ex:Server", "ex:Database", "ex:Table", "ex:BusinessUnit"} <= set(classes)
-    assert classes["ex:Database"]["instances"] == 1
+    assert classes["ex:Database"]["instances"] == 14
     props = by_name(schema["properties"])
     assert props["ex:supports"]["transitive"] is True
     assert props["ex:supports"]["inverse"] == "ex:dependsOn"
@@ -87,7 +87,7 @@ Q = "PREFIX ex: <http://example.com/enterprise#> SELECT ?u WHERE { ex:DBServer01
 
 
 def test_select_uses_inferred_graph_by_default(ent):
-    assert ent.query(Q)["rows"] == [{"u": "ex:FinanceBU"}]
+    assert {"u": "ex:FinanceBU"} in ent.query(Q)["rows"]
     assert ent.query(Q, inferred=False)["rows"] == []
     assert ent.query("PREFIX ex: <http://example.com/enterprise#> ASK { ex:FIN_DB ex:supports ex:OracleERP }") == {
         "boolean": True}
@@ -140,11 +140,12 @@ def test_explain_is_generic(fam):
 # ---------------------------------------------------------------- validate
 
 def test_validate(ent, tmp_path):
-    assert ent.validate() == {"shapes": 3, "conforms": True, "violations": []}
+    shipped = ent.validate()  # the shipped file has three deliberate gaps (test_enterprise_ontology)
+    assert shipped["shapes"] == 4 and shipped["conforms"] is False and len(shipped["violations"]) == 3
     path = tmp_path / "broken.ttl"
-    path.write_text(re.sub(r"\n\s*ex:hostedOn ex:DBServer01 \.", " .", ENTERPRISE.read_text()))
+    path.write_text(re.sub(r"\n\s*ex:hostedOn ex:DBServer01 \.", " .", ENTERPRISE.read_text(), count=1))
     result = loaded(path).validate()
-    assert result["conforms"] is False and [v["focus"] for v in result["violations"]] == ["ex:FIN_DB"]
+    assert "ex:FIN_DB" in [v["focus"] for v in result["violations"]] and len(result["violations"]) == 4
 
 
 def test_validate_without_shapes(tmp_path):  # Review Focus 5

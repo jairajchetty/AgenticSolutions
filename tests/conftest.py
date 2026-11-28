@@ -21,6 +21,25 @@ def library_index(tmp_path_factory):
     index.close()
 
 
+@pytest.fixture(scope="session")
+def ontology_store():
+    """The shipped ontology, loaded and reasoned over once per session."""
+    from agentic_solutions.mcp_servers.ontology.config import DEFAULT_FILE
+    from agentic_solutions.mcp_servers.ontology.graph import OntologyStore
+
+    store = OntologyStore(DEFAULT_FILE)
+    store.refresh()
+    return store
+
+
+@pytest.fixture(autouse=True)
+def _shared_ontology(monkeypatch, ontology_store):
+    """Every app in the tests reuses the session's ontology instead of reasoning again."""
+    import agentic_solutions.web.app as app_module
+
+    monkeypatch.setattr(app_module, "_open_ontology_store", lambda settings: ontology_store)
+
+
 @pytest.fixture(autouse=True)
 def _shared_library(monkeypatch, library_index):
     """Every app in the tests uses the shared index: none builds the real one."""
