@@ -95,3 +95,14 @@ def test_noscript_contact_line_is_not_inside_a_hidden_element():  # Blueprint sp
     lines = [hidden for text, hidden in finder.found if "at gmail dot com" in text]
     assert lines, "no <noscript> fallback address"
     assert not any(lines), "the <noscript> address is inside a [hidden] element"
+
+
+def test_page_and_static_files_are_always_revalidated(client):
+    # Without Cache-Control a browser may reuse an old app.js for hours. After an
+    # update that changes guide.js's exports, the stale app.js fails to import
+    # and the page does not load. no-cache makes the browser check its ETag first.
+    for path in ("/", "/static/app.js", "/static/guide.js", "/static/styles.css"):
+        r = client.get(path)
+        assert r.status_code == 200, path
+        assert r.headers.get("cache-control") == "no-cache", path
+    assert client.get("/static/app.js").headers.get("etag")  # revalidation stays cheap
