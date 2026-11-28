@@ -60,7 +60,9 @@ from agentic_solutions.web.runner import run_events
 from agentic_solutions.web.serialize import to_jsonable
 from agentic_solutions.web.threads import ThreadRecord, ThreadStore, once
 from agentic_solutions.web.topology import graph_topology
+from agentic_solutions.agents.knowledge_graph_agent.ontology import UNAVAILABLE as ONTOLOGY_UNAVAILABLE
 from agentic_solutions.agents.rag_agent.library import InProcessLibraryClient, UnavailableLibrary
+from agentic_solutions.common.mcp_client import InProcessMcpClient, UnavailableClient
 from agentic_solutions.mcp_servers.library.index import LibraryIndex
 from agentic_solutions.mcp_servers.library.server import build_server as build_library_server
 
@@ -189,6 +191,29 @@ async def _open_library(settings: Settings, stack: AsyncExitStack, app: FastAPI)
         return UnavailableLibrary()
     app.state.library_index = index
     return await stack.enter_async_context(InProcessLibraryClient(build_library_server(index)))
+
+
+def _open_ontology_store(settings: Settings):
+    """The Knowledge Graph demo's ontology, loaded and reasoned over now (well under a second
+    for the shipped file). Edits to the file are picked up on later tool calls."""
+    from agentic_solutions.mcp_servers.ontology.config import DEFAULT_FILE, OntologySettings, open_store
+
+    return open_store(OntologySettings(file=Path(settings.ontology_file) if settings.ontology_file else DEFAULT_FILE))
+
+
+async def _open_ontology(settings: Settings, stack: AsyncExitStack, app: FastAPI):
+    """The ontology MCP server, in-process, for the app's lifetime. If it cannot open, the
+    Studio still starts and the Knowledge Graph tools say the ontology is unavailable."""
+    from agentic_solutions.mcp_servers.ontology.server import build_server as build_ontology_server
+
+    try:
+        store = _open_ontology_store(settings)
+    except Exception:
+        log.exception("The ontology could not open; the Knowledge Graph demo will report it as unavailable.")
+        return UnavailableClient(ONTOLOGY_UNAVAILABLE)
+    app.state.ontology_store = store
+    return await stack.enter_async_context(
+        InProcessMcpClient(build_ontology_server(store), unavailable=ONTOLOGY_UNAVAILABLE))
 
 
 # The page and its files are revalidated on every load (the ETag makes that cheap).
@@ -422,6 +447,7 @@ def create_app(settings: Settings | None = None, *, checkpointer=None, guard=Non
                 stack.push_async_callback(conn.close)
             erp_client, erp_secret = await _open_erp(settings, stack, app, erp)
             library_client = await _open_library(settings, stack, app)
+            ontology_client = await _open_ontology(settings, stack, app)
             threat_guard = guard if guard is not None else _build_guard()
             entries = load_entries(settings.studio_models)  # a bad STUDIO_MODELS fails startup here
             for entry in listed_entries(entries, os.environ):
@@ -434,7 +460,8 @@ def create_app(settings: Settings | None = None, *, checkpointer=None, guard=Non
             def build_context(llm_factory) -> BuildContext:
                 # Every graph, offline or live, shares these.
                 return BuildContext(llm_factory, saver, threat_guard, erp=erp_client, issue_token=issue_token,
-                                    auto_limit_zar=settings.erp_auto_approve_limit_zar, library=library_client)
+                                    auto_limit_zar=settings.erp_auto_approve_limit_zar, library=library_client,
+                                    ontology=ontology_client)
 
             graphs = {
                 (pid, OFFLINE.id): spec.build(build_context(offline_factory(pid, settings.offline_latency_scale)))

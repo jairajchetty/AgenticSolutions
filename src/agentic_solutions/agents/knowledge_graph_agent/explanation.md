@@ -1,7 +1,11 @@
 # Knowledge Graph
 
 ## What it is
-Memory stored as a map of things and how they connect, such as "Ada works at Acme" and "Acme makes Widget". To answer a question, the agent finds the things it mentions on the map and follows the connections, one step at a time. That lets it answer questions that need several links joined up, such as "who works at the company that makes Widget?", and the path it followed explains the answer.
+The Knowledge Graph pattern answers questions from a structured model of things and how they connect, such as systems, teams and the dependencies between them.
+
+The model is held as facts linking entities, often defined by an ontology that also states rules, such as "a dependency is transitive". The agent finds the entities a question names and follows their connections, so it can join several facts that no single document states.
+
+A reasoner can apply the ontology's rules to derive facts that were never written down. Each answer can then show the chain of facts behind it.
 
 ## When to use it
 - Questions are about how things connect, such as people, teams, products, systems and dependencies.
@@ -25,13 +29,14 @@ Flow:
 4. If the graph grows at run time, the writer adds what was learned, after checks.
 
 ## Design considerations
-- **Where the graph comes from:** curated by people or loaded from existing structured data is accurate but slow to grow; extracted by a model from documents is broad but noisy; grown from conversations adapts over time but accumulates errors.
-- **Schema:** a fixed set of entity and relation types keeps queries consistent; an open schema captures more but fragments, as "works at" and "employed by" become two relations.
-- **Entity resolution:** "Acme" and "Acme Inc" must become one entry, and the question's mention must link to it. This is the usual weak point; missed links give empty or wrong lookups.
-- **How to query:** a model writing a query in the graph's query language is flexible but can write wrong queries; fixed traversals, such as neighbours within two hops, are predictable but narrower. Bound the hops, because neighbourhoods grow fast.
-- **Storage:** a dedicated graph database suits large graphs and deep traversals; triples in a general key-value or relational store suit small ones.
-- **Writing back:** validate before writing, and record the source and time of each fact so a wrong one can be traced and removed.
-- **Combine with passages:** linking facts to the passages they came from lets answers cite them and lets text search fill gaps the graph does not cover.
+- **Where the graph comes from:** Curated or loaded from structured data is accurate but slow to grow. Extracted by a model from documents is broad but noisy. Grown from conversations adapts over time but accumulates errors.
+- **Schema:** A fixed set of entity and relation types keeps queries consistent. An open schema captures more but fragments, as "works at" and "employed by" become two relations. An ontology fixes the types and adds rules a reasoner can apply.
+- **Entity resolution:** "Acme" and "Acme Inc" must become one entry, and the question's mention must link to it. This is the usual weak point: missed links give empty or wrong lookups.
+- **How to query:** A model writing queries in the graph's query language is flexible but can write wrong ones. Fixed traversals, such as neighbours within two hops, are predictable but narrower. Bound the hops, because neighbourhoods grow fast.
+- **Who reasons:** A reasoner applies the ontology's rules exactly and repeatably. A model asked to apply them itself makes mistakes once a conclusion needs several rules joined.
+- **Storage:** A dedicated graph database suits large graphs and deep traversals. An in-memory graph suits small ones.
+- **Writing back:** Validate before writing, and record the source and time of each fact, so a wrong one can be traced and removed.
+- **Combine with passages:** Linking facts to the passages they came from lets answers cite them, and lets text search fill gaps the graph does not cover.
 
 ## Trade-offs
 - Multi-hop and relationship questions become answerable, with an explainable path.
@@ -48,38 +53,42 @@ Flow:
 ## How this Studio implements it
 
 ### Mapping
-This demo is a Guide-only skeleton: the nodes are placeholders that return `{}`, but the wiring is real and the diagram is drawn from it.
-
-- **Entity linker** → `extract_entities`: would find the entities in `question` and put them in `entities`.
-- **Graph query** → `query_graph`: would look up their relations and put them in `relations`, as (subject, relation, object) triples.
-- **Agent** → `answer`: would answer from `relations` and set `answer`.
-- **Graph writer** → `update_graph`: would add newly learned entities and relations, after the answer.
-- **Graph store** → not drawn. Every edge is fixed, so the skeleton grows the graph on every request and does not model the number of hops.
+- **Graph store** → the `ontology` MCP server: an OWL ontology in a Turtle file, held in memory with RDFLib. Edit the file, or point `ONTOLOGY_FILE` at another one, and the next tool call reloads it.
+- **Reasoner** → `owlrl`, applying the ontology's OWL 2 RL rules (inverse, transitive and sub-properties, property chains). Facts are marked stated in the file or inferred.
+- **Entity linker** → the `find_entities` and `describe_entity` tools: match a name or label to an entity in the ontology.
+- **Graph query** → the `query` tool (read-only SPARQL over the inferred facts) and `explain`, which shows the stated facts and rules behind an inferred one.
+- **Agent** → `agent`: the model. It reads the schema with `describe_schema` first, maps the question to the ontology's own properties, and answers in a few sentences with a "Facts:" list.
+- **Tools** → `tools`: runs the model's calls on the ontology server over MCP.
+- **Between questions** → `ask`: waits for your next message.
+- **Graph writer** → not implemented: every tool is read-only. `validate` checks the data against the ontology's SHACL shapes instead.
 
 ### Framework concepts
-- **State**: carries `entities` and `relations` from node to node.
-- **Store**: `langgraph.store.base.BaseStore` is a key-value store passed to nodes. It could hold entities and edges under a namespace, but it is not a graph database, so traversal logic would live in the node.
-- **Graph database as a tool**: a large graph would sit in a dedicated database, which a node calls like any other external service.
-- **Structured output**: a way to make the model return entities and triples in a fixed shape.
+- **Forced schema read:** the first model call of a conversation is bound with `tool_choice="describe_schema"`. If a model answers instead, `agent` reads the schema for it.
+- **Generic tools:** no tool or prompt names any ontology term, so the file can change completely without code changes.
+- **Prebuilt tool node:** `tools` is LangGraph's `ToolNode`. It runs the model's tool calls and returns each result as a message.
+- **MCP client:** the ontology server runs in-process over MCP's in-memory transport. The same server runs on its own with `python -m agentic_solutions.mcp_servers.ontology`.
 
 ### Key code
+How `agent` makes the schema the first step of a conversation:
 ```python
-builder = StateGraph(State)
-builder.add_node("extract_entities", extract_entities)
-builder.add_node("query_graph", query_graph)
-builder.add_node("answer", answer)
-builder.add_node("update_graph", update_graph)
-
-builder.add_edge(START, "extract_entities")
-builder.add_edge("extract_entities", "query_graph")
-builder.add_edge("query_graph", "answer")
-builder.add_edge("answer", "update_graph")
-builder.add_edge("update_graph", END)
-
-return builder.compile()
+        must_read_schema = rounds == 0 and not _has_schema(state)
+        llm = (llm_factory or get_llm)()
+        if must_read_schema:
+            llm = llm.bind_tools(tools, tool_choice=SCHEMA_TOOL)  # the schema comes first
+        elif rounds >= MAX_TOOL_ROUNDS:
+            llm = llm.bind_tools(tools, tool_choice=NO_TOOLS)
+        else:
+            llm = llm.bind_tools(tools)
+        reply = declined_or(await llm.ainvoke([SystemMessage(SYSTEM_PROMPT), *state["messages"]], config))
+        calls = reply.tool_calls
+        if must_read_schema and not any(c["name"] == SCHEMA_TOOL for c in calls):
+            # A model that ignored the forced choice: read the schema for it, and drop its reply.
+            reply = AIMessage("", tool_calls=[{"name": SCHEMA_TOOL, "args": {}, "id": f"schema-{uuid4().hex[:12]}"}])
+            calls = reply.tool_calls
 ```
 
 ### Try this
-- Which state field holds the facts that `query_graph` finds, and what shape does each fact have?
-- Which node runs last, and why does it come after `answer` rather than before?
-- Compare with [[memory/session]], the live pattern: it keeps the raw messages of one conversation. What does a graph keep instead?
+- Send `Which business units are affected if DBServer01 fails?`. Finance is affected, but no line in the file says so: the reasoner joins hosting, support and ownership, and `explain` shows the chain.
+- Send `What depends on the Finance database?`. The file states what the database supports; the reasoner infers the reverse, `dependsOn`.
+- Send `What business process is impacted by a change to the AP invoices table?`. The ontology has no business process concept, so the agent says so instead of guessing.
+- Compare with [[memory/rag]]: which of these questions could a passage search answer, given that no single sentence states the full chain?

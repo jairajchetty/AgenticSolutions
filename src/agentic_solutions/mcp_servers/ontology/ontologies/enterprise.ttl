@@ -1,0 +1,151 @@
+@prefix ex:   <http://example.com/enterprise#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix org:  <http://www.w3.org/ns/org#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+
+#################################################
+# Ontology header
+#################################################
+<http://example.com/enterprise> a owl:Ontology ;
+    rdfs:label "Enterprise IT dependency ontology"@en ;
+    owl:versionInfo "0.2" .
+
+#################################################
+# Classes
+#################################################
+ex:ITAsset a owl:Class ;
+    rdfs:label "IT asset"@en .
+
+ex:Server a owl:Class ;
+    rdfs:subClassOf ex:ITAsset ;
+    rdfs:label "Server"@en .
+
+ex:Database a owl:Class ;
+    rdfs:subClassOf ex:ITAsset ;
+    rdfs:label "Database"@en .
+
+ex:Table a owl:Class ;
+    rdfs:subClassOf ex:ITAsset ;
+    rdfs:label "Table"@en .
+
+ex:EnterpriseApplication a owl:Class ;
+    rdfs:subClassOf ex:ITAsset ;
+    rdfs:label "Enterprise application"@en .
+
+ex:BusinessUnit a owl:Class ;
+    rdfs:subClassOf org:OrganizationalUnit ;     # align with W3C ORG
+    rdfs:label "Business unit"@en .
+
+[] a owl:AllDisjointClasses ;
+   owl:members ( ex:Server ex:Database ex:Table ex:EnterpriseApplication ex:BusinessUnit ) .
+
+#################################################
+# Structural properties
+#################################################
+ex:belongsToDatabase a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain ex:Table ;
+    rdfs:range  ex:Database ;
+    owl:inverseOf ex:containsTable .
+
+ex:containsTable a owl:ObjectProperty ;
+    rdfs:domain ex:Database ;
+    rdfs:range  ex:Table .
+
+# Generic hosting: databases AND applications can be hosted on servers
+ex:hostedOn a owl:ObjectProperty ;
+    rdfs:domain ex:ITAsset ;
+    rdfs:range  ex:Server ;
+    owl:inverseOf ex:hosts .
+
+ex:hosts a owl:ObjectProperty ;
+    rdfs:domain ex:Server ;
+    rdfs:range  ex:ITAsset .
+
+ex:ownedByBusinessUnit a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:domain ex:EnterpriseApplication ;
+    rdfs:range  ex:BusinessUnit ;
+    owl:inverseOf ex:ownsApplication .
+
+ex:ownsApplication a owl:ObjectProperty .
+
+#################################################
+# Dependency (impact) properties
+#################################################
+# "X supports Y" = if X fails, Y is affected. Transitive.
+ex:supports a owl:ObjectProperty , owl:TransitiveProperty ;
+    rdfs:domain ex:ITAsset ;
+    rdfs:range  ex:ITAsset ;
+    owl:inverseOf ex:dependsOn .
+
+ex:dependsOn a owl:ObjectProperty .
+
+ex:supportsApplication a owl:ObjectProperty ;
+    rdfs:subPropertyOf ex:supports ;
+    rdfs:domain ex:ITAsset ;
+    rdfs:range  ex:EnterpriseApplication .
+
+# Hosting and containment are also dependencies
+ex:hosts         rdfs:subPropertyOf ex:supports .   # server down -> hosted asset down
+ex:containsTable rdfs:subPropertyOf ex:supports .   # database down -> its tables unavailable
+
+ex:impactsBusinessUnit a owl:ObjectProperty ;
+    rdfs:domain ex:ITAsset ;
+    rdfs:range  ex:BusinessUnit ;
+    owl:propertyChainAxiom ( ex:supports ex:ownedByBusinessUnit ) .
+
+#################################################
+# Data properties
+#################################################
+ex:criticality a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain ex:ITAsset ;
+    rdfs:range  xsd:string .        # or link to a controlled vocabulary (SKOS)
+
+ex:environment a owl:DatatypeProperty ;
+    rdfs:domain ex:ITAsset ;
+    rdfs:range  xsd:string .        # e.g. "production", "test"
+
+#################################################
+# Instance data
+#################################################
+ex:FinanceBU a ex:BusinessUnit ;
+    rdfs:label "Finance"@en .
+
+ex:OracleERP a ex:EnterpriseApplication ;
+    rdfs:label "Oracle ERP (production)"@en ;
+    ex:ownedByBusinessUnit ex:FinanceBU ;
+    ex:criticality "high" .
+
+ex:DBServer01 a ex:Server ;
+    rdfs:label "DBServer01"@en ;
+    ex:environment "production" .
+
+ex:FIN_DB a ex:Database ;
+    rdfs:label "Finance database"@en ;
+    ex:supportsApplication ex:OracleERP ;
+    ex:hostedOn ex:DBServer01 .
+
+ex:AP_INVOICES a ex:Table ;
+    rdfs:label "AP invoices"@en ;
+    ex:belongsToDatabase ex:FIN_DB .
+
+# A reasoner now also infers:
+#   ex:DBServer01 ex:impactsBusinessUnit ex:FinanceBU   (hosts -> supports -> owned)
+#   ex:FIN_DB     ex:impactsBusinessUnit ex:FinanceBU
+
+#################################################
+# Validation (SHACL) - OWL won't flag missing data
+#################################################
+ex:DatabaseShape a sh:NodeShape ;
+    sh:targetClass ex:Database ;
+    sh:property [ sh:path ex:hostedOn ; sh:minCount 1 ; sh:class ex:Server ] .
+
+ex:ApplicationShape a sh:NodeShape ;
+    sh:targetClass ex:EnterpriseApplication ;
+    sh:property [ sh:path ex:ownedByBusinessUnit ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ex:BusinessUnit ] .
+
+ex:TableShape a sh:NodeShape ;
+    sh:targetClass ex:Table ;
+    sh:property [ sh:path ex:belongsToDatabase ; sh:minCount 1 ; sh:maxCount 1 ] .
