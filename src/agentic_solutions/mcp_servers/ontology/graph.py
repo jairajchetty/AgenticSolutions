@@ -11,16 +11,26 @@ whatever the file declares.
 """
 from __future__ import annotations
 
+import re
 import threading
 import time
+from collections import deque
 from pathlib import Path
 
 import owlrl
+from pyshacl import validate as shacl_validate
 from rdflib import OWL, RDF, RDFS, BNode, Graph, Literal, URIRef
+from rdflib.collection import Collection
 from rdflib.namespace import SH, XSD
+from rdflib.plugins.sparql import prepareQuery
 
 REASON_TIMEOUT_S = 30
 MAX_TRIPLES = 2_000_000
+MAX_ROWS = 200
+MAX_QUERY_CHARS = 5000
+QUERY_TIMEOUT_S = 10
+MAX_PATH = 6
+_SERVICE = re.compile(r"\bSERVICE\b", re.IGNORECASE)
 _STANDARD = tuple(str(ns) for ns in (RDF, RDFS, OWL, XSD, SH))
 _CLASS_TYPES = (OWL.Class, RDFS.Class)
 _PROPERTY_TYPES = (OWL.ObjectProperty, OWL.DatatypeProperty, OWL.AnnotationProperty, RDF.Property)
@@ -122,6 +132,219 @@ class OntologyStore:
             raise ValueError(f"'{text}' matches several entities: "
                              + ", ".join(self.compact(m) for m in matches) + ". Use one of these names.")
         raise ValueError(f"'{text}' not found in the ontology. Try find_entities to search by name.")
+
+    # ------------------------------------------------------------------ the six operations
+
+    def _names(self, terms) -> list[str]:
+        return sorted(self.compact(t) for t in terms if isinstance(t, URIRef))
+
+    def _inverse(self, prop: URIRef) -> URIRef | None:
+        other = self.stated.value(prop, OWL.inverseOf) or self.stated.value(None, OWL.inverseOf, prop)
+        return other if isinstance(other, URIRef) else None
+
+    def _chain(self, prop: URIRef) -> list[URIRef]:
+        head = self.stated.value(prop, OWL.propertyChainAxiom)
+        return [t for t in Collection(self.stated, head)] if head is not None else []
+
+    def schema(self) -> dict:
+        """The ontology's classes and properties, as the file declares them."""
+        g = self.stated
+        onto = next(iter(g.subjects(RDF.type, OWL.Ontology)), None)
+        classes = [{
+            "name": self.compact(c), "label": self.label(c),
+            "comment": str(g.value(c, RDFS.comment)) if g.value(c, RDFS.comment) else None,
+            "superclasses": self._names(g.objects(c, RDFS.subClassOf)),
+            "instances": len(set(self.inferred.subjects(RDF.type, c))),
+        } for c in sorted(self._classes)]
+        properties = []
+        for prop in sorted(self._properties):
+            types = set(g.objects(prop, RDF.type))
+            kind = ("object" if OWL.ObjectProperty in types else "datatype" if OWL.DatatypeProperty in types
+                    else "annotation" if OWL.AnnotationProperty in types else "other")
+            supers = {o for o in self.inferred.objects(prop, RDFS.subPropertyOf) if o != prop}
+            inverse = self._inverse(prop)
+            properties.append({
+                "name": self.compact(prop), "label": self.label(prop),
+                "comment": str(g.value(prop, RDFS.comment)) if g.value(prop, RDFS.comment) else None,
+                "kind": kind,
+                "domain": self._names(g.objects(prop, RDFS.domain)), "range": self._names(g.objects(prop, RDFS.range)),
+                "transitive": OWL.TransitiveProperty in types, "functional": OWL.FunctionalProperty in types,
+                "symmetric": OWL.SymmetricProperty in types,
+                "inverse": self.compact(inverse) if inverse is not None else None,
+                "superproperties": self._names(supers),
+                "chain": [self.compact(t) for t in self._chain(prop)],
+            })
+        used = {str(t) for triple in g for t in triple if isinstance(t, URIRef)}
+        prefixes = {prefix: str(ns) for prefix, ns in g.namespace_manager.namespaces()
+                    if prefix and any(u.startswith(str(ns)) for u in used)}
+        return {
+            "ontology": {"iri": str(onto) if onto is not None else None,
+                         "label": self.label(onto) if onto is not None else None,
+                         "version": str(g.value(onto, OWL.versionInfo)) if onto is not None and g.value(onto, OWL.versionInfo) else None},
+            "classes": classes, "properties": properties, "prefixes": prefixes, "ontology_status": dict(self.status),
+        }
+
+    def _entities(self) -> set[URIRef]:
+        """Individuals (anything typed with a defined class) and the classes themselves."""
+        typed = {s for s, o in self.stated.subject_objects(RDF.type) if isinstance(s, URIRef) and o in self._classes}
+        return typed | self._classes
+
+    def find(self, text: str, limit: int = 20) -> list[dict]:
+        wanted = str(text or "").strip().lower()
+        if not 1 <= len(wanted) <= 200:
+            raise ValueError("The search text must be 1 to 200 characters.")
+        if not 1 <= int(limit) <= 50:
+            raise ValueError("limit must be 1 to 50.")
+        hits = [e for e in sorted(self._entities())
+                if wanted in _local(e).lower() or wanted in (self.label(e) or "").lower()]
+        return [{"name": self.compact(e), "label": self.label(e),
+                 "types": self._names(o for o in self.stated.objects(e, RDF.type) if o in self._classes)}
+                for e in hits[:int(limit)]]
+
+    def describe(self, name: str) -> dict:
+        term = self.resolve(name)
+        g, inf = self.stated, self.inferred
+        types = [{"type": self.compact(o), "inferred": (term, RDF.type, o) not in g}
+                 for o in sorted(inf.objects(term, RDF.type)) if o in self._classes]
+        outgoing = [{"property": self.compact(p), "value": self.compact(o), "inferred": (term, p, o) not in g}
+                    for p, o in sorted(inf.predicate_objects(term))
+                    if p not in (RDF.type, RDFS.label) and self.is_reported((term, p, o))]
+        incoming = [{"subject": self.compact(s), "property": self.compact(p), "inferred": (s, p, term) not in g}
+                    for s, p in sorted(inf.subject_predicates(term))
+                    if p != RDF.type and self.is_reported((s, p, term))]
+        return {"entity": self.compact(term), "label": self.label(term), "types": types,
+                "outgoing": outgoing, "incoming": incoming}
+
+    def query(self, sparql: str, inferred: bool = True) -> dict:
+        text = str(sparql or "")
+        if not text.strip():
+            raise ValueError("Give a SPARQL SELECT or ASK query.")
+        if len(text) > MAX_QUERY_CHARS:
+            raise ValueError(f"The query is longer than {MAX_QUERY_CHARS} characters.")
+        if _SERVICE.search(text):
+            raise ValueError("SERVICE is not allowed: queries run only against this ontology.")
+        namespaces = dict(self.stated.namespace_manager.namespaces())
+        try:
+            prepared = prepareQuery(text, initNs=namespaces)
+        except Exception as err:
+            raise ValueError(f"Only SELECT and ASK queries are allowed, and this one could not be parsed: {err}") from None
+        kind = prepared.algebra.name
+        if kind not in ("SelectQuery", "AskQuery"):
+            raise ValueError("Only SELECT and ASK queries are allowed.")
+        graph = self.inferred if inferred else self.stated
+        box: dict = {}
+
+        def run():
+            try:
+                box["result"] = graph.query(prepared)
+                if kind == "SelectQuery":
+                    rows = []
+                    for row in box["result"]:
+                        rows.append(row)
+                        if len(rows) > MAX_ROWS:
+                            break
+                    box["rows"] = rows
+            except Exception as err:
+                box["error"] = err
+
+        worker = threading.Thread(target=run, daemon=True)
+        worker.start()
+        worker.join(QUERY_TIMEOUT_S)
+        if worker.is_alive():
+            raise ValueError(f"The query took longer than {QUERY_TIMEOUT_S} s. Make it more specific.")
+        if "error" in box:
+            raise ValueError(f"The query failed: {box['error']}")
+        if kind == "AskQuery":
+            return {"boolean": bool(box["result"].askAnswer)}
+        variables = [str(v) for v in box["result"].vars]
+        rows = box["rows"]
+        return {"variables": variables,
+                "rows": [{v: (self.compact(r[v]) if r[v] is not None else None) for v in variables}
+                         for r in rows[:MAX_ROWS]],
+                "truncated": len(rows) > MAX_ROWS}
+
+    def _edges(self, node: URIRef):
+        """Stated facts linking `node` to another entity, walked either way."""
+        for p, o in self.stated.predicate_objects(node):
+            if p in self._properties and isinstance(o, URIRef) and p not in (RDF.type,):
+                yield (node, p, o, False), o
+        for s, p in self.stated.subject_predicates(node):
+            if p in self._properties and isinstance(s, URIRef):
+                yield (s, p, node, True), s
+
+    def _axioms(self, props: set[URIRef]) -> list[str]:
+        """Plain sentences for the property axioms that connect `props`."""
+        seen, queue, out = set(), deque(sorted(props)), []
+        while queue:
+            prop = queue.popleft()
+            if prop in seen:
+                continue
+            seen.add(prop)
+            name = self.compact(prop)
+            inverse = self._inverse(prop)
+            if inverse is not None:
+                out.append(f"{name} is the inverse of {self.compact(inverse)}.")
+                queue.append(inverse)
+            for sup in sorted(self.stated.objects(prop, RDFS.subPropertyOf)):
+                if isinstance(sup, URIRef):
+                    out.append(f"{name} is a sub-property of {self.compact(sup)}.")
+                    queue.append(sup)
+            if (prop, RDF.type, OWL.TransitiveProperty) in self.stated:
+                out.append(f"{name} is transitive.")
+            chain = self._chain(prop)
+            if chain:
+                out.append(f"{name} is the property chain " + " then ".join(self.compact(c) for c in chain) + ".")
+                queue.extend(chain)
+        return list(dict.fromkeys(out))
+
+    def explain(self, subject: str, prop: str, obj: str) -> dict:
+        s, p, o = self.resolve(subject), self.resolve(prop), self.resolve(obj)
+        if (s, p, o) not in self.inferred:
+            return {"holds": False, "inferred": False, "path": [], "axioms": []}
+
+        def step(edge):
+            a, q, b, reversed_ = edge
+            return {"subject": self.compact(a), "property": self.compact(q), "object": self.compact(b),
+                    "reversed": reversed_}
+
+        if (s, p, o) in self.stated:
+            return {"holds": True, "inferred": False, "path": [step((s, p, o, False))], "axioms": []}
+        previous = {s: None}
+        queue = deque([(s, 0)])
+        while queue:
+            node, depth = queue.popleft()
+            if node == o or depth >= MAX_PATH:
+                continue
+            for edge, nxt in sorted(self._edges(node), key=lambda e: (self.compact(e[1]), self.compact(e[0][1]))):
+                if nxt not in previous:
+                    previous[nxt] = (node, edge)
+                    queue.append((nxt, depth + 1))
+        path = []
+        node = o
+        while node in previous and previous[node] is not None:
+            node, edge = previous[node]
+            path.append(edge)
+        path.reverse()
+        if not path or (path and path[0][0] != s and path[0][2] != s):
+            path = []
+        return {"holds": True, "inferred": True, "path": [step(e) for e in path],
+                "axioms": self._axioms({e[1] for e in path} | {p})}
+
+    def validate(self) -> dict:
+        shapes = len(set(self.stated.subjects(RDF.type, SH.NodeShape)))
+        if shapes == 0:
+            return {"shapes": 0, "conforms": None, "violations": []}
+        conforms, results, _text = shacl_validate(self.stated, shacl_graph=self.stated, inference="rdfs")
+        violations = []
+        for result in results.subjects(RDF.type, SH.ValidationResult):
+            focus = results.value(result, SH.focusNode)
+            path = results.value(result, SH.resultPath)
+            message = results.value(result, SH.resultMessage)
+            violations.append({"focus": self.compact(focus) if focus is not None else None,
+                               "path": self.compact(path) if isinstance(path, URIRef) else None,
+                               "message": str(message) if message is not None else None})
+        violations.sort(key=lambda v: (v["focus"] or "", v["path"] or ""))
+        return {"shapes": shapes, "conforms": bool(conforms), "violations": violations}
 
     def is_reported(self, triple) -> bool:
         """Whether a fact is worth showing: one about the ontology's own terms, not

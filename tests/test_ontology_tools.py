@@ -1,0 +1,154 @@
+"""The ontology store's six operations, on the shipped ontology and on an unrelated one."""
+import re
+import shutil
+from pathlib import Path
+
+import pytest
+
+from agentic_solutions.mcp_servers.ontology.graph import MAX_ROWS, OntologyStore
+
+ENTERPRISE = Path("src/agentic_solutions/mcp_servers/ontology/ontologies/enterprise.ttl")
+FAMILY = Path("tests/fixtures/family.ttl")
+
+
+def loaded(path):
+    store = OntologyStore(path)
+    store.refresh()
+    return store
+
+
+@pytest.fixture(scope="module")
+def ent():
+    return loaded(ENTERPRISE)
+
+
+@pytest.fixture(scope="module")
+def fam():
+    return loaded(FAMILY)
+
+
+def by_name(items):
+    return {i["name"]: i for i in items}
+
+
+# ---------------------------------------------------------------- schema
+
+def test_schema_lists_classes_and_properties_with_characteristics(ent):
+    schema = ent.schema()
+    assert schema["ontology"]["label"] == "Enterprise IT dependency ontology"
+    classes = by_name(schema["classes"])
+    assert {"ex:Server", "ex:Database", "ex:Table", "ex:BusinessUnit"} <= set(classes)
+    assert classes["ex:Database"]["instances"] == 1
+    props = by_name(schema["properties"])
+    assert props["ex:supports"]["transitive"] is True
+    assert props["ex:supports"]["inverse"] == "ex:dependsOn"
+    assert props["ex:impactsBusinessUnit"]["chain"] == ["ex:supports", "ex:ownedByBusinessUnit"]
+    assert "ex:supports" in props["ex:hosts"]["superproperties"]
+    assert props["ex:criticality"]["kind"] == "datatype"
+    assert schema["prefixes"]["ex"] == "http://example.com/enterprise#"
+
+
+def test_schema_is_generic(fam):
+    props = by_name(fam.schema()["properties"])
+    assert props["fam:ancestorOf"]["transitive"] is True
+    assert props["fam:parentOf"]["inverse"] == "fam:childOf"
+
+
+# ---------------------------------------------------------------- find / describe / resolve
+
+def test_find_is_case_insensitive(ent):
+    names = {e["name"] for e in ent.find("FINANCE")}
+    assert {"ex:FinanceBU", "ex:FIN_DB"} <= names
+
+
+def test_describe_marks_stated_and_inferred(ent):
+    d = ent.describe("ex:DBServer01")
+    out = {(f["property"], f["value"]): f["inferred"] for f in d["outgoing"]}
+    assert out[("ex:impactsBusinessUnit", "ex:FinanceBU")] is True
+    incoming = {(f["subject"], f["property"]): f["inferred"] for f in d["incoming"]}
+    assert incoming[("ex:FIN_DB", "ex:hostedOn")] is False
+    assert {"type": "ex:Server", "inferred": False} in d["types"]
+
+
+def test_resolve_labels_and_ambiguity(tmp_path):  # Review Focus 3
+    store = loaded(ENTERPRISE)
+    assert store.describe("finance")["entity"] == "ex:FinanceBU"
+    path = tmp_path / "dup.ttl"
+    path.write_text(ENTERPRISE.read_text() + '\nex:FinanceTeam a ex:BusinessUnit ; rdfs:label "Finance"@en .\n')
+    dup = loaded(path)
+    with pytest.raises(ValueError, match="several") as err:
+        dup.describe("Finance")
+    assert "ex:FinanceBU" in str(err.value) and "ex:FinanceTeam" in str(err.value)
+
+
+# ---------------------------------------------------------------- query
+
+Q = "PREFIX ex: <http://example.com/enterprise#> SELECT ?u WHERE { ex:DBServer01 ex:impactsBusinessUnit ?u }"
+
+
+def test_select_uses_inferred_graph_by_default(ent):
+    assert ent.query(Q)["rows"] == [{"u": "ex:FinanceBU"}]
+    assert ent.query(Q, inferred=False)["rows"] == []
+    assert ent.query("PREFIX ex: <http://example.com/enterprise#> ASK { ex:FIN_DB ex:supports ex:OracleERP }") == {
+        "boolean": True}
+
+
+def test_rows_are_capped(tmp_path):
+    path = tmp_path / "big.ttl"
+    path.write_text(FAMILY.read_text() + "".join(f'\nfam:P{i} a fam:Person ; rdfs:label "P{i}"@en .' for i in range(250)))
+    result = loaded(path).query("PREFIX fam: <http://example.org/family#> SELECT ?p WHERE { ?p a fam:Person }")
+    assert len(result["rows"]) == MAX_ROWS and result["truncated"] is True
+
+
+@pytest.mark.parametrize("sparql", [
+    "PREFIX ex: <http://example.com/enterprise#> INSERT DATA { ex:a ex:b ex:c }",
+    "DELETE WHERE { ?s ?p ?o }",
+    "SELECT * WHERE { SERVICE <http://example.org/sparql> { ?s ?p ?o } }",
+    "SELECT * WHERE { ?s ?p ?o } #" + "x" * 6000,
+])
+def test_query_rejections(ent, sparql):  # Review Focus 2
+    with pytest.raises(ValueError):
+        ent.query(sparql)
+
+
+# ---------------------------------------------------------------- explain
+
+def test_explain_an_inferred_fact(ent):
+    e = ent.explain("ex:DBServer01", "ex:impactsBusinessUnit", "ex:FinanceBU")
+    assert e["holds"] is True and e["inferred"] is True
+    assert [(s["subject"], s["property"], s["object"], s["reversed"]) for s in e["path"]] == [
+        ("ex:FIN_DB", "ex:hostedOn", "ex:DBServer01", True),
+        ("ex:FIN_DB", "ex:supportsApplication", "ex:OracleERP", False),
+        ("ex:OracleERP", "ex:ownedByBusinessUnit", "ex:FinanceBU", False)]
+    text = " ".join(e["axioms"])
+    for needle in ("inverse", "sub-property", "transitive", "chain"):
+        assert needle in text, needle
+
+
+def test_explain_plain_answers(ent):  # Review Focus 4
+    stated = ent.explain("ex:FIN_DB", "ex:hostedOn", "ex:DBServer01")
+    assert stated["holds"] is True and stated["inferred"] is False and len(stated["path"]) == 1
+    false = ent.explain("ex:OracleERP", "ex:impactsBusinessUnit", "ex:FinanceBU")
+    assert false["holds"] is False and false["path"] == []
+
+
+def test_explain_is_generic(fam):
+    e = fam.explain("Grace", "fam:ancestorOf", "Iris")
+    assert e["holds"] and e["inferred"] and len(e["path"]) == 2
+
+
+# ---------------------------------------------------------------- validate
+
+def test_validate(ent, tmp_path):
+    assert ent.validate() == {"shapes": 3, "conforms": True, "violations": []}
+    path = tmp_path / "broken.ttl"
+    path.write_text(re.sub(r"\n\s*ex:hostedOn ex:DBServer01 \.", " .", ENTERPRISE.read_text()))
+    result = loaded(path).validate()
+    assert result["conforms"] is False and [v["focus"] for v in result["violations"]] == ["ex:FIN_DB"]
+
+
+def test_validate_without_shapes(tmp_path):  # Review Focus 5
+    path = tmp_path / "noshapes.ttl"
+    shutil.copy(FAMILY, path)
+    path.write_text(path.read_text().split("fam:PersonShape")[0])
+    assert loaded(path).validate() == {"shapes": 0, "conforms": None, "violations": []}
