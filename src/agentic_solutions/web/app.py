@@ -37,7 +37,8 @@ from uuid import uuid4
 
 import anyio
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -221,6 +222,7 @@ async def _open_ontology(settings: Settings, stack: AsyncExitStack, app: FastAPI
 # changes another module's exports, the stale file fails to import and the page
 # does not load.
 NO_CACHE = {"Cache-Control": "no-cache"}
+OVERVIEW_UNAVAILABLE = "The ontology is not available."
 
 
 class RevalidatedStaticFiles(StaticFiles):
@@ -513,7 +515,26 @@ def create_app(settings: Settings | None = None, *, checkpointer=None, guard=Non
             "samples": list(spec.samples),
             "explanation_md": spec.explanation_path.read_text(encoding="utf-8"),
             "topology": request.app.state.topologies[spec.id],
+            "overview": spec.overview,
         }
+
+    @app.get("/api/patterns/{pattern_id}/overview")
+    async def pattern_overview(pattern_id: str, request: Request):
+        """What the ontology holds, for the "View the ontology" dialog. The file is re-read first, so
+        an edit shows the next time the dialog opens; a broken file keeps the last good graph."""
+        spec = pattern(pattern_id)
+        if not spec.overview:
+            raise HTTPException(404, NOT_FOUND)
+        store = getattr(request.app.state, "ontology_store", None)
+        if store is None:
+            payload = {"classes": [], "nodes": [], "edges": [], "too_large": False, "entities": 0,
+                       "error": OVERVIEW_UNAVAILABLE}
+        else:
+            from agentic_solutions.mcp_servers.ontology.overview import build_overview
+
+            await run_in_threadpool(store.refresh)
+            payload = await run_in_threadpool(build_overview, store)
+        return JSONResponse(payload, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/catalog")
     def catalog_listing(request: Request):
