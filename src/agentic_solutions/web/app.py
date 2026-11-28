@@ -191,6 +191,20 @@ async def _open_library(settings: Settings, stack: AsyncExitStack, app: FastAPI)
     return await stack.enter_async_context(InProcessLibraryClient(build_library_server(index)))
 
 
+# The page and its files are revalidated on every load (the ETag makes that cheap).
+# Without this a browser may reuse an old app.js for hours; after an update that
+# changes another module's exports, the stale file fails to import and the page
+# does not load.
+NO_CACHE = {"Cache-Control": "no-cache"}
+
+
+class RevalidatedStaticFiles(StaticFiles):
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers.update(NO_CACHE)
+        return response
+
+
 def _approver(session_id: str) -> str:
     """The visitor's approver identity: a short hash, so the session id never reaches the ERP."""
     return "visitor:" + hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:12]
@@ -610,7 +624,7 @@ def create_app(settings: Settings | None = None, *, checkpointer=None, guard=Non
         page = STATIC_DIR / "index.html"
         if not page.is_file():
             raise HTTPException(404, NOT_FOUND)
-        return FileResponse(page)
+        return FileResponse(page, headers=NO_CACHE)
 
-    app.mount("/static", StaticFiles(directory=STATIC_DIR, check_dir=False), name="static")
+    app.mount("/static", RevalidatedStaticFiles(directory=STATIC_DIR, check_dir=False), name="static")
     return app
