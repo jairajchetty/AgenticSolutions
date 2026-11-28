@@ -65,7 +65,8 @@ def build_server(store: OntologyStore, *, host: str = "127.0.0.1", port: int = 8
             result = await anyio.to_thread.run_sync(call)
         except ValueError as err:
             raise ToolError(str(err)) from err
-        if store.status["error"] and isinstance(result, dict):
+        degraded = store.status["error"] or store.status["reasoning"] != "owl2rl"
+        if degraded and isinstance(result, dict):
             result = {**result, "ontology_status": dict(store.status)}
         return result
 
@@ -81,7 +82,7 @@ def build_server(store: OntologyStore, *, host: str = "127.0.0.1", port: int = 8
         limit: int = Field(20, description="How many to return, 1 to 50."),
     ) -> dict[str, Any]:
         """Individuals and classes whose name or label contains the text."""
-        return {"entities": await run(store.find, text, limit)}
+        return await run(lambda: {"entities": store.find(text, limit)})
 
     @server.tool(annotations=READ_ONLY)
     async def describe_entity(

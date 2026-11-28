@@ -151,4 +151,83 @@ def test_validate_without_shapes(tmp_path):  # Review Focus 5
     path = tmp_path / "noshapes.ttl"
     shutil.copy(FAMILY, path)
     path.write_text(path.read_text().split("fam:PersonShape")[0])
-    assert loaded(path).validate() == {"shapes": 0, "conforms": None, "violations": []}
+    assert loaded(path).validate() == {"shapes": 0, "conforms": None, "violations": [],
+                                       "note": "No SHACL shapes are defined."}
+
+
+# ---------------------------------------------------------------- review fixes
+
+def write(tmp_path, name, text):
+    path = tmp_path / name
+    path.write_text(text, encoding="utf-8")
+    return loaded(path)
+
+
+PEOPLE = """@prefix : <http://example.org/p#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+:Service a owl:Class . :Thing2 a owl:Class .
+:knows a owl:ObjectProperty , owl:SymmetricProperty .
+:bob :knows :alice . :alice a :Thing2 .
+:bob :likes :carol .
+:api a :Service .
+"""
+
+
+def test_queries_naming_a_service_class_or_variable_are_allowed(tmp_path):  # review Important 2
+    store = write(tmp_path, "p.ttl", PEOPLE)
+    assert store.query("SELECT ?x WHERE { ?x a :Service }")["rows"] == [{"x": ":api"}]
+    assert store.query("SELECT ?service WHERE { ?service a :Service }")["rows"] == [{"service": ":api"}]
+    with pytest.raises(ValueError, match="SERVICE"):
+        store.query("SELECT * WHERE { SERVICE <http://example.org/sparql> { ?s ?p ?o } }")
+
+
+def test_undeclared_predicates_and_rdf_type_resolve(tmp_path):  # review Important 3
+    store = write(tmp_path, "p.ttl", PEOPLE)
+    assert store.explain(":bob", ":likes", ":carol")["holds"] is True
+    fam = loaded(FAMILY)
+    e = fam.explain("Grace", "rdf:type", "fam:Person")
+    assert e["holds"] and e["inferred"]
+    assert any("sub-class" in a for a in e["axioms"])
+
+
+def test_explain_covers_symmetric_and_says_why_without_a_path(tmp_path):  # review Important 4
+    store = write(tmp_path, "p.ttl", PEOPLE)
+    e = store.explain(":alice", ":knows", ":bob")
+    assert e["inferred"] and any("symmetric" in a for a in e["axioms"])
+    assert e["note"]
+    assert store.explain(":bob", ":knows", ":carol")["note"].startswith("This fact does not hold")
+    assert "stated" in store.explain(":bob", ":knows", ":alice")["note"]
+
+
+def test_property_shapes_count_as_shapes(tmp_path):  # review minor 3, raised
+    store = write(tmp_path, "p.ttl", PEOPLE + """
+:LabelShape a sh:PropertyShape ; sh:targetClass :Service ; sh:path rdfs:label ; sh:minCount 1 .
+""")
+    result = store.validate()
+    assert result["shapes"] == 1 and result["conforms"] is False
+    none = loaded(FAMILY.with_name("family.ttl"))  # has shapes; the no-shape note is checked below
+    assert none.validate()["shapes"] == 1
+    bare = write(tmp_path, "bare.ttl", PEOPLE)
+    assert bare.validate()["note"] == "No SHACL shapes are defined."
+
+
+def test_one_query_at_a_time_after_a_timeout(tmp_path, monkeypatch):  # review Important 5
+    import agentic_solutions.mcp_servers.ontology.graph as g
+
+    big = FAMILY.read_text() + "".join(f'\nfam:Q{i} a fam:Person ; rdfs:label "Q{i}"@en .' for i in range(80))
+    store = write(tmp_path, "big.ttl", big)
+    monkeypatch.setattr(g, "QUERY_TIMEOUT_S", 0.05)
+    slow = "SELECT (COUNT(*) AS ?n) WHERE { ?a a fam:Person . ?b a fam:Person . ?c a fam:Person }"
+    with pytest.raises(ValueError, match="longer than"):
+        store.query(slow)
+    with pytest.raises(ValueError, match="still running"):
+        store.query("ASK { ?s ?p ?o }")
+
+
+def test_reasoner_limit_is_shorter_than_the_client_timeout():  # review Important 5
+    from agentic_solutions.common.mcp_client import TIMEOUT_S
+    from agentic_solutions.mcp_servers.ontology.graph import REASON_TIMEOUT_S
+
+    assert REASON_TIMEOUT_S <= TIMEOUT_S - 10

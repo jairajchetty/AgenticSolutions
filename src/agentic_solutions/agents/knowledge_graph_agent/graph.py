@@ -92,7 +92,9 @@ def _question(state: State) -> str:
 
 
 def _has_schema(state: State) -> bool:
-    return any(m.type == "tool" and getattr(m, "name", None) == SCHEMA_TOOL for m in state["messages"])
+    """Whether the thread holds a schema the model can use (a failed read does not count)."""
+    return any(m.type == "tool" and getattr(m, "name", None) == SCHEMA_TOOL
+               and not str(m.content).startswith("Error") for m in state["messages"])
 
 
 def build_graph(*, ontology: McpClient, checkpointer=None, llm_factory: LLMFactory | None = None):

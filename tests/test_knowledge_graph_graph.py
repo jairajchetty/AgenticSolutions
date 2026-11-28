@@ -94,3 +94,22 @@ def test_edge_labels_cover_conditional_edges():
 def test_layout_places_every_node():
     nodes = {n["id"] for n in graph_topology(build_graph(ontology=FakeOntology()))["nodes"]}
     assert nodes == set(LAYOUT["positions"])
+
+
+class FlakyOntology(FakeOntology):
+    """Unavailable on the first schema read, then fine."""
+
+    async def call(self, tool, args):
+        self.calls.append((tool, args))
+        if tool == SCHEMA_TOOL and len([t for t, _ in self.calls if t == SCHEMA_TOOL]) == 1:
+            return "Error: the ontology is unavailable."
+        return {"classes": [], "properties": []}
+
+
+async def test_failed_schema_read_is_retried_next_question():  # review minor 8, raised
+    model = RecordingModel([call(SCHEMA_TOOL), AIMessage("Unavailable."), call(SCHEMA_TOOL, id_="c2"),
+                            AIMessage("Now fine.")])
+    g, cfg, onto = await start(model, FlakyOntology())
+    await g.ainvoke(Command(resume="First?"), cfg)
+    await g.ainvoke(Command(resume="Second?"), cfg)
+    assert model.choices[0] == SCHEMA_TOOL and model.choices[2] == SCHEMA_TOOL

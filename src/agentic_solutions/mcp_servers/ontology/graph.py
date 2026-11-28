@@ -11,7 +11,6 @@ whatever the file declares.
 """
 from __future__ import annotations
 
-import re
 import threading
 import time
 from collections import deque
@@ -24,13 +23,16 @@ from rdflib.collection import Collection
 from rdflib.namespace import SH, XSD
 from rdflib.plugins.sparql import prepareQuery
 
-REASON_TIMEOUT_S = 30
+REASON_TIMEOUT_S = 20  # well under the MCP client's 30 s, so a slow reload is not reported as unavailable
 MAX_TRIPLES = 2_000_000
 MAX_ROWS = 200
 MAX_QUERY_CHARS = 5000
 QUERY_TIMEOUT_S = 10
 MAX_PATH = 6
-_SERVICE = re.compile(r"\bSERVICE\b", re.IGNORECASE)
+# One reasoning run at a time, process-wide: a run that timed out keeps going in its
+# thread (owlrl cannot be interrupted), so a reload while it runs skips reasoning.
+_REASONING = threading.Lock()
+_TARGETS = (SH.targetClass, SH.targetNode, SH.targetSubjectsOf, SH.targetObjectsOf)
 _STANDARD = tuple(str(ns) for ns in (RDF, RDFS, OWL, XSD, SH))
 _CLASS_TYPES = (OWL.Class, RDFS.Class)
 _PROPERTY_TYPES = (OWL.ObjectProperty, OWL.DatatypeProperty, OWL.AnnotationProperty, RDF.Property)
@@ -45,6 +47,7 @@ class OntologyStore:
         self._loaded = False
         self._classes: set[URIRef] = set()
         self._properties: set[URIRef] = set()
+        self._query_lock = threading.Lock()  # one query at a time, including one that timed out
         self.status = {"file": self.path.name, "loaded_at": None, "stated_triples": 0, "inferred_triples": 0,
                        "error": None, "reasoning": "none"}
 
@@ -103,7 +106,10 @@ class OntologyStore:
         return str(value) if value is not None else None
 
     def _known(self, term: URIRef) -> bool:
-        return (term, None, None) in self.stated or (None, None, term) in self.stated
+        """Used anywhere: as a subject, object or predicate, stated or inferred (so rdf:type
+        and properties used without being declared resolve too)."""
+        g = self.inferred
+        return (term, None, None) in g or (None, None, term) in g or (None, term, None) in g
 
     def resolve(self, name: str) -> URIRef:
         """A prefixed name, a full IRI or a label (any case). Raises ValueError otherwise."""
@@ -221,8 +227,6 @@ class OntologyStore:
             raise ValueError("Give a SPARQL SELECT or ASK query.")
         if len(text) > MAX_QUERY_CHARS:
             raise ValueError(f"The query is longer than {MAX_QUERY_CHARS} characters.")
-        if _SERVICE.search(text):
-            raise ValueError("SERVICE is not allowed: queries run only against this ontology.")
         namespaces = dict(self.stated.namespace_manager.namespaces())
         try:
             prepared = prepareQuery(text, initNs=namespaces)
@@ -231,8 +235,12 @@ class OntologyStore:
         kind = prepared.algebra.name
         if kind not in ("SelectQuery", "AskQuery"):
             raise ValueError("Only SELECT and ASK queries are allowed.")
+        if _uses_service(prepared.algebra):
+            raise ValueError("SERVICE is not allowed: queries run only against this ontology.")
         graph = self.inferred if inferred else self.stated
         box: dict = {}
+        if not self._query_lock.acquire(blocking=False):
+            raise ValueError("A previous query is still running. Wait a moment, or ask a more specific question.")
 
         def run():
             try:
@@ -246,6 +254,8 @@ class OntologyStore:
                     box["rows"] = rows
             except Exception as err:
                 box["error"] = err
+            finally:
+                self._query_lock.release()
 
         worker = threading.Thread(target=run, daemon=True)
         worker.start()
@@ -291,16 +301,49 @@ class OntologyStore:
                     queue.append(sup)
             if (prop, RDF.type, OWL.TransitiveProperty) in self.stated:
                 out.append(f"{name} is transitive.")
+            if (prop, RDF.type, OWL.SymmetricProperty) in self.stated:
+                out.append(f"{name} is symmetric: it holds in both directions.")
+            for other in set(self.stated.objects(prop, OWL.equivalentProperty)) | set(
+                    self.stated.subjects(OWL.equivalentProperty, prop)):
+                if isinstance(other, URIRef):
+                    out.append(f"{name} is equivalent to {self.compact(other)}.")
+                    queue.append(other)
             chain = self._chain(prop)
             if chain:
                 out.append(f"{name} is the property chain " + " then ".join(self.compact(c) for c in chain) + ".")
                 queue.extend(chain)
         return list(dict.fromkeys(out))
 
+    def _class_axioms(self, entity: URIRef, target: URIRef) -> list[str]:
+        """Why `entity` is a `target`: sub-class steps from its stated types, and domains or
+        ranges of the properties it takes part in."""
+        out, queue, seen = [], deque(self.stated.objects(entity, RDF.type)), set()
+        while queue:
+            cls = queue.popleft()
+            if cls in seen or not isinstance(cls, URIRef):
+                continue
+            seen.add(cls)
+            for sup in self.stated.objects(cls, RDFS.subClassOf):
+                if isinstance(sup, URIRef):
+                    out.append(f"{self.compact(cls)} is a sub-class of {self.compact(sup)}.")
+                    queue.append(sup)
+            for eq in self.stated.objects(cls, OWL.equivalentClass):
+                if isinstance(eq, URIRef):
+                    out.append(f"{self.compact(cls)} is equivalent to {self.compact(eq)}.")
+                    queue.append(eq)
+        for prop in set(self.stated.predicates(entity)):
+            if (prop, RDFS.domain, target) in self.stated:
+                out.append(f"Whatever has {self.compact(prop)} is a {self.compact(target)} (its domain).")
+        for prop in set(self.stated.predicates(None, entity)):
+            if (prop, RDFS.range, target) in self.stated:
+                out.append(f"Whatever {self.compact(prop)} points to is a {self.compact(target)} (its range).")
+        return list(dict.fromkeys(out))
+
     def explain(self, subject: str, prop: str, obj: str) -> dict:
         s, p, o = self.resolve(subject), self.resolve(prop), self.resolve(obj)
         if (s, p, o) not in self.inferred:
-            return {"holds": False, "inferred": False, "path": [], "axioms": []}
+            return {"holds": False, "inferred": False, "path": [], "axioms": [],
+                    "note": "This fact does not hold, stated or inferred."}
 
         def step(edge):
             a, q, b, reversed_ = edge
@@ -308,7 +351,11 @@ class OntologyStore:
                     "reversed": reversed_}
 
         if (s, p, o) in self.stated:
-            return {"holds": True, "inferred": False, "path": [step((s, p, o, False))], "axioms": []}
+            return {"holds": True, "inferred": False, "path": [step((s, p, o, False))], "axioms": [],
+                    "note": "This fact is stated in the file."}
+        if p == RDF.type:
+            return {"holds": True, "inferred": True, "path": [], "axioms": self._class_axioms(s, o),
+                    "note": "Inferred by the reasoner from the class and property axioms below."}
         previous = {s: None}
         queue = deque([(s, 0)])
         while queue:
@@ -327,13 +374,18 @@ class OntologyStore:
         path.reverse()
         if not path or (path and path[0][0] != s and path[0][2] != s):
             path = []
+        note = ("Inferred by the reasoner from the stated facts and the property axioms below." if path else
+                "Inferred by the reasoner, but not from a chain of stated facts between these two; "
+                "it follows from the axioms below or from class axioms.")
         return {"holds": True, "inferred": True, "path": [step(e) for e in path],
-                "axioms": self._axioms({e[1] for e in path} | {p})}
+                "axioms": self._axioms({e[1] for e in path} | {p}), "note": note}
 
     def validate(self) -> dict:
-        shapes = len(set(self.stated.subjects(RDF.type, SH.NodeShape)))
+        typed = set(self.stated.subjects(RDF.type, SH.NodeShape)) | set(self.stated.subjects(RDF.type, SH.PropertyShape))
+        targeted = {s for t in _TARGETS for s in self.stated.subjects(t, None)}
+        shapes = len(typed | targeted)
         if shapes == 0:
-            return {"shapes": 0, "conforms": None, "violations": []}
+            return {"shapes": 0, "conforms": None, "violations": [], "note": "No SHACL shapes are defined."}
         conforms, results, _text = shacl_validate(self.stated, shacl_graph=self.stated, inference="rdfs")
         violations = []
         for result in results.subjects(RDF.type, SH.ValidationResult):
@@ -359,6 +411,17 @@ class OntologyStore:
         return p in self._properties
 
 
+def _uses_service(node) -> bool:
+    """Whether a parsed SPARQL algebra tree contains a SERVICE clause."""
+    if getattr(node, "name", None) == "ServiceGraphPattern":
+        return True
+    if isinstance(node, dict):
+        return any(_uses_service(v) for v in node.values())
+    if isinstance(node, (list, tuple)):
+        return any(_uses_service(v) for v in node)
+    return False
+
+
 def _local(term: URIRef) -> str:
     text = str(term)
     return text.rsplit("#", 1)[-1].rsplit("/", 1)[-1]
@@ -373,6 +436,8 @@ def _reason(stated: Graph) -> tuple[Graph, str]:
         closure.add(triple)
     done = threading.Event()
     failure: list[BaseException] = []
+    if not _REASONING.acquire(blocking=False):
+        return stated, "none"  # an earlier run that timed out is still going
 
     def run():
         try:
@@ -380,6 +445,7 @@ def _reason(stated: Graph) -> tuple[Graph, str]:
         except BaseException as err:  # reported as "no reasoning"
             failure.append(err)
         finally:
+            _REASONING.release()
             done.set()
 
     threading.Thread(target=run, daemon=True).start()

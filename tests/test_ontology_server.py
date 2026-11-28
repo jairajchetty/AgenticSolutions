@@ -75,3 +75,26 @@ async def test_model_tools_match_the_server(client):
     assert set(tools) == set(ONTOLOGY_TOOLS)
     out = await tools["find_entities"].ainvoke({"text": "finance"})
     assert "ex:FinanceBU" in out
+
+
+async def test_every_tool_reports_a_parse_error(tmp_path):  # review Important 1
+    path = tmp_path / "enterprise.ttl"
+    shutil.copy(ENTERPRISE, path)
+    async with await connect(path) as c:
+        path.write_text(path.read_text() + "\nex:Broken a ;; .\n")
+        calls = {"describe_schema": {}, "find_entities": {"text": "finance"},
+                 "describe_entity": {"entity": "ex:FIN_DB"}, "query": {"sparql": "ASK { ?s ?p ?o }"},
+                 "explain": {"subject": "ex:FIN_DB", "property": "ex:hostedOn", "object": "ex:DBServer01"},
+                 "validate": {}}
+        for tool, args in calls.items():
+            result = await c.call(tool, args)
+            assert isinstance(result, dict) and result["ontology_status"]["error"], tool
+
+
+async def test_reasoning_fallback_is_reported_on_every_tool(monkeypatch):  # review Important 6
+    import agentic_solutions.mcp_servers.ontology.graph as g
+
+    monkeypatch.setattr(g, "_reason", lambda stated: (stated, "none"))
+    async with await connect(ENTERPRISE) as c:
+        result = await c.call("describe_entity", {"entity": "ex:DBServer01"})
+    assert result["ontology_status"]["reasoning"] == "none"

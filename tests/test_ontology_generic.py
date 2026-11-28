@@ -10,7 +10,8 @@ from agentic_solutions.mcp_servers.ontology.server import build_server
 pytestmark = pytest.mark.anyio
 FAMILY = Path("tests/fixtures/family.ttl")
 GENERIC_FILES = [*Path("src/agentic_solutions/mcp_servers/ontology").glob("*.py"),
-                 Path("src/agentic_solutions/agents/knowledge_graph_agent/ontology.py")]
+                 Path("src/agentic_solutions/agents/knowledge_graph_agent/ontology.py"),
+                 Path("src/agentic_solutions/agents/knowledge_graph_agent/graph.py")]  # the system prompt
 # Terms only the shipped ontology uses. Ordinary words ("supports", "server") are fine.
 SHIPPED_TERMS = ["ex:", "example.com/enterprise", "BusinessUnit", "impactsBusinessUnit", "hostedOn", "dependsOn",
                  "DBServer01", "FIN_DB"]
