@@ -20,7 +20,7 @@ import owlrl
 from pyshacl import validate as shacl_validate
 from rdflib import OWL, RDF, RDFS, BNode, Graph, Literal, URIRef
 from rdflib.collection import Collection
-from rdflib.namespace import SH, XSD
+from rdflib.namespace import SH, SKOS, XSD
 from rdflib.plugins.sparql import prepareQuery
 
 REASON_TIMEOUT_S = 20  # well under the MCP client's 30 s, so a slow reload is not reported as unavailable
@@ -33,7 +33,7 @@ MAX_PATH = 6
 # thread (owlrl cannot be interrupted), so a reload while it runs skips reasoning.
 _REASONING = threading.Lock()
 _TARGETS = (SH.targetClass, SH.targetNode, SH.targetSubjectsOf, SH.targetObjectsOf)
-_STANDARD = tuple(str(ns) for ns in (RDF, RDFS, OWL, XSD, SH))
+_STANDARD = tuple(str(ns) for ns in (RDF, RDFS, OWL, XSD, SH, SKOS))
 _CLASS_TYPES = (OWL.Class, RDFS.Class)
 _PROPERTY_TYPES = (OWL.ObjectProperty, OWL.DatatypeProperty, OWL.AnnotationProperty, RDF.Property)
 
@@ -105,6 +105,16 @@ class OntologyStore:
         value = self.stated.value(term, RDFS.label)
         return str(value) if value is not None else None
 
+    def names(self, term) -> list[str]:
+        """Every name an entity goes by: its rdfs:labels, then its skos:altLabel aliases."""
+        labels = sorted({str(o) for o in self.stated.objects(term, RDFS.label)})
+        aliases = sorted({str(o) for o in self.stated.objects(term, SKOS.altLabel)} - set(labels))
+        return labels + aliases
+
+    def aliases(self, term) -> list[str]:
+        first = self.label(term)
+        return [n for n in self.names(term) if n != first]
+
     def _known(self, term: URIRef) -> bool:
         """Used anywhere: as a subject, object or predicate, stated or inferred (so rdf:type
         and properties used without being declared resolve too)."""
@@ -128,7 +138,8 @@ class OntologyStore:
             if term is not None and self._known(term):
                 return term
         wanted = text.lower()
-        matches = sorted({s for s, o in self.stated.subject_objects(RDFS.label)
+        matches = sorted({s for prop in (RDFS.label, SKOS.altLabel)
+                          for s, o in self.stated.subject_objects(prop)
                           if isinstance(s, URIRef) and str(o).lower() == wanted}
                          | {s for s in set(self.stated.subjects()) | set(self.stated.objects())
                             if isinstance(s, URIRef) and _local(s).lower() == wanted})
@@ -202,8 +213,8 @@ class OntologyStore:
         if not 1 <= int(limit) <= 50:
             raise ValueError("limit must be 1 to 50.")
         hits = [e for e in sorted(self._entities())
-                if wanted in _local(e).lower() or wanted in (self.label(e) or "").lower()]
-        return [{"name": self.compact(e), "label": self.label(e),
+                if wanted in _local(e).lower() or any(wanted in n.lower() for n in self.names(e))]
+        return [{"name": self.compact(e), "label": self.label(e), "aliases": self.aliases(e),
                  "types": self._names(o for o in self.stated.objects(e, RDF.type) if o in self._classes)}
                 for e in hits[:int(limit)]]
 
@@ -218,7 +229,8 @@ class OntologyStore:
         incoming = [{"subject": self.compact(s), "property": self.compact(p), "inferred": (s, p, term) not in g}
                     for s, p in sorted(inf.subject_predicates(term))
                     if p != RDF.type and self.is_reported((s, p, term))]
-        return {"entity": self.compact(term), "label": self.label(term), "types": types,
+        return {"entity": self.compact(term), "label": self.label(term), "aliases": self.aliases(term),
+                "types": types,
                 "outgoing": outgoing, "incoming": incoming}
 
     def query(self, sparql: str, inferred: bool = True) -> dict:

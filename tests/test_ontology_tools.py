@@ -231,3 +231,31 @@ def test_reasoner_limit_is_shorter_than_the_client_timeout():  # review Importan
     from agentic_solutions.mcp_servers.ontology.graph import REASON_TIMEOUT_S
 
     assert REASON_TIMEOUT_S <= TIMEOUT_S - 10
+
+
+# ---------------------------------------------------------------- aliases
+
+def test_find_matches_aliases_and_every_label():  # Review Focus 2
+    store = loaded(FAMILY)
+    assert [e["name"] for e in store.find("hank")] == ["fam:Henry"]
+    assert [e["name"] for e in store.find("smith")] == ["fam:Iris"]
+    assert "Hank" in store.find("hank")[0]["aliases"]
+
+
+def test_resolve_accepts_aliases():
+    d = loaded(FAMILY).describe("Hank")
+    assert d["entity"] == "fam:Henry" and "Hank" in d["aliases"]
+    assert loaded(FAMILY).describe("iris smith")["entity"] == "fam:Iris"
+
+
+def test_shared_alias_is_ambiguous(tmp_path):  # Review Focus 1
+    path = tmp_path / "family.ttl"
+    path.write_text(FAMILY.read_text() + '\nfam:Jack skos:altLabel "Hank"@en .\n')
+    with pytest.raises(ValueError, match="several") as err:
+        loaded(path).describe("Hank")
+    assert "fam:Henry" in str(err.value) and "fam:Jack" in str(err.value)
+
+
+def test_skos_is_not_listed_as_an_ontology_property():
+    names = {p["name"] for p in loaded(FAMILY).schema()["properties"]}
+    assert not any(n.startswith("skos:") for n in names), names
