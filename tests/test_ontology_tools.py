@@ -89,7 +89,7 @@ Q = "PREFIX ex: <http://example.com/enterprise#> SELECT ?u WHERE { ex:DBServer01
 def test_select_uses_inferred_graph_by_default(ent):
     assert {"u": "ex:FinanceBU"} in ent.query(Q)["rows"]
     assert ent.query(Q, inferred=False)["rows"] == []
-    assert ent.query("PREFIX ex: <http://example.com/enterprise#> ASK { ex:FIN_DB ex:supports ex:OracleERP }") == {
+    assert ent.query("PREFIX ex: <http://example.com/enterprise#> ASK { ex:FIN_DB ex:supports ex:FinanceERP }") == {
         "boolean": True}
 
 
@@ -118,8 +118,8 @@ def test_explain_an_inferred_fact(ent):
     assert e["holds"] is True and e["inferred"] is True
     assert [(s["subject"], s["property"], s["object"], s["reversed"]) for s in e["path"]] == [
         ("ex:FIN_DB", "ex:hostedOn", "ex:DBServer01", True),
-        ("ex:FIN_DB", "ex:supportsApplication", "ex:OracleERP", False),
-        ("ex:OracleERP", "ex:ownedByBusinessUnit", "ex:FinanceBU", False)]
+        ("ex:FIN_DB", "ex:supportsApplication", "ex:FinanceERP", False),
+        ("ex:FinanceERP", "ex:ownedByBusinessUnit", "ex:FinanceBU", False)]
     text = " ".join(e["axioms"])
     for needle in ("inverse", "sub-property", "transitive", "chain"):
         assert needle in text, needle
@@ -128,7 +128,7 @@ def test_explain_an_inferred_fact(ent):
 def test_explain_plain_answers(ent):  # Review Focus 4
     stated = ent.explain("ex:FIN_DB", "ex:hostedOn", "ex:DBServer01")
     assert stated["holds"] is True and stated["inferred"] is False and len(stated["path"]) == 1
-    false = ent.explain("ex:OracleERP", "ex:impactsBusinessUnit", "ex:FinanceBU")
+    false = ent.explain("ex:FinanceERP", "ex:impactsBusinessUnit", "ex:FinanceBU")
     assert false["holds"] is False and false["path"] == []
 
 

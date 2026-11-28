@@ -58,7 +58,7 @@ def test_an_isolated_test_server(store):
 
 
 def test_the_owners_question_is_answerable(store):
-    procs = rows(store, "SELECT DISTINCT ?p WHERE { ex:AP_INVOICES ex:impactsProcess ?p }")
+    procs = rows(store, "SELECT DISTINCT ?p WHERE { ex:SupplierInvoices ex:impactsProcess ?p }")
     assert procs
 
 

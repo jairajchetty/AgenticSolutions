@@ -113,8 +113,8 @@ ex:environment a owl:DatatypeProperty ;
 ex:FinanceBU a ex:BusinessUnit ;
     rdfs:label "Finance"@en .
 
-ex:OracleERP a ex:EnterpriseApplication ;
-    rdfs:label "Oracle ERP (production)"@en ;
+ex:FinanceERP a ex:EnterpriseApplication ;
+    rdfs:label "Finance ERP (production)"@en ;
     ex:ownedByBusinessUnit ex:FinanceBU ;
     ex:criticality "high" .
 
@@ -124,11 +124,11 @@ ex:DBServer01 a ex:Server ;
 
 ex:FIN_DB a ex:Database ;
     rdfs:label "Finance database"@en ;
-    ex:supportsApplication ex:OracleERP ;
+    ex:supportsApplication ex:FinanceERP ;
     ex:hostedOn ex:DBServer01 .
 
-ex:AP_INVOICES a ex:Table ;
-    rdfs:label "AP invoices"@en ;
+ex:SupplierInvoices a ex:Table ;
+    rdfs:label "Supplier invoices"@en ;
     ex:belongsToDatabase ex:FIN_DB .
 
 # A reasoner now also infers:
@@ -256,9 +256,9 @@ ex:AccessManagement a ex:BusinessProcess ;
 # ---- Aliases and extra facts for the original individuals
 ex:DBServer01 skos:altLabel "dbsrv01"@en ;
     skos:altLabel "dbsrv01.corp.local"@en .
-ex:OracleERP skos:altLabel "ERP"@en .
+ex:FinanceERP skos:altLabel "ERP"@en .
 ex:FIN_DB skos:altLabel "finance db"@en .
-ex:OracleERP ex:supportsProcess ex:RecordToReport ;
+ex:FinanceERP ex:supportsProcess ex:RecordToReport ;
     ex:supportsProcess ex:FinancialClose ;
     ex:supportsProcess ex:ProcureToPay ;
     ex:hostedOn ex:erpapp01 ;
@@ -459,7 +459,7 @@ ex:test03 a ex:Server ;
     ex:environment "test" .
 
 # ---- Databases
-ex:GL_DB a ex:Database ;
+ex:LEDGER_DB a ex:Database ;
     rdfs:label "General ledger database"@en ;
     ex:hostedOn ex:DBServer01 ;
     ex:supportsApplication ex:GeneralLedger ;
@@ -517,37 +517,37 @@ ex:LEGACY_DB a ex:Database ;
     ex:supportsApplication ex:LegacyBilling .
 
 # ---- Tables
-ex:AR_INVOICES a ex:Table ;
-    rdfs:label "Ar Invoices"@en ;
+ex:CustomerInvoices a ex:Table ;
+    rdfs:label "Customer invoices"@en ;
     ex:belongsToDatabase ex:FIN_DB ;
-    ex:usedByApplication ex:OracleERP .
+    ex:usedByApplication ex:FinanceERP .
 ex:PAYMENTS a ex:Table ;
     rdfs:label "Payments"@en ;
     ex:belongsToDatabase ex:FIN_DB ;
-    ex:usedByApplication ex:OracleERP ;
+    ex:usedByApplication ex:FinanceERP ;
     ex:usedByApplication ex:Treasury .
 ex:VENDORS a ex:Table ;
     rdfs:label "Vendors"@en ;
     ex:belongsToDatabase ex:FIN_DB ;
-    ex:usedByApplication ex:OracleERP ;
+    ex:usedByApplication ex:FinanceERP ;
     ex:usedByApplication ex:ProcurementPortal .
 ex:COST_CENTRES a ex:Table ;
     rdfs:label "Cost Centres"@en ;
     ex:belongsToDatabase ex:FIN_DB ;
-    ex:usedByApplication ex:OracleERP ;
+    ex:usedByApplication ex:FinanceERP ;
     ex:usedByApplication ex:ExpenseClaims .
-ex:GL_JOURNALS a ex:Table ;
-    rdfs:label "Gl Journals"@en ;
-    ex:belongsToDatabase ex:GL_DB .
-ex:GL_ACCOUNTS a ex:Table ;
-    rdfs:label "Gl Accounts"@en ;
-    ex:belongsToDatabase ex:GL_DB .
-ex:GL_PERIODS a ex:Table ;
-    rdfs:label "Gl Periods"@en ;
-    ex:belongsToDatabase ex:GL_DB .
-ex:GL_BALANCES a ex:Table ;
-    rdfs:label "Gl Balances"@en ;
-    ex:belongsToDatabase ex:GL_DB .
+ex:Journals a ex:Table ;
+    rdfs:label "Journals"@en ;
+    ex:belongsToDatabase ex:LEDGER_DB .
+ex:ChartOfAccounts a ex:Table ;
+    rdfs:label "Chart of accounts"@en ;
+    ex:belongsToDatabase ex:LEDGER_DB .
+ex:AccountingPeriods a ex:Table ;
+    rdfs:label "Accounting periods"@en ;
+    ex:belongsToDatabase ex:LEDGER_DB .
+ex:AccountBalances a ex:Table ;
+    rdfs:label "Account balances"@en ;
+    ex:belongsToDatabase ex:LEDGER_DB .
 ex:CRM_ACCOUNTS a ex:Table ;
     rdfs:label "Crm Accounts"@en ;
     ex:belongsToDatabase ex:CRM_DB .
@@ -693,7 +693,7 @@ ex:CustomerMaster a ex:Table ;
     ex:belongsToDatabase ex:MASTERDATA_DB ;
     ex:usedByApplication ex:CRM ;
     ex:usedByApplication ex:WebShop ;
-    ex:usedByApplication ex:OracleERP ;
+    ex:usedByApplication ex:FinanceERP ;
     ex:usedByApplication ex:LegacyBilling .
 ex:ProductMaster a ex:Table ;
     rdfs:label "Product Master"@en ;
@@ -706,7 +706,7 @@ ex:SupplierMaster a ex:Table ;
     ex:belongsToDatabase ex:MASTERDATA_DB ;
     ex:usedByApplication ex:ProcurementPortal ;
     ex:usedByApplication ex:SupplierPortal ;
-    ex:usedByApplication ex:OracleERP .
+    ex:usedByApplication ex:FinanceERP .
 ex:PriceLists a ex:Table ;
     rdfs:label "Price Lists"@en ;
     ex:belongsToDatabase ex:MASTERDATA_DB ;
@@ -720,4 +720,4 @@ ex:LEGACY_CUSTOMERS a ex:Table ;
     rdfs:label "Legacy Customers"@en ;
     ex:belongsToDatabase ex:LEGACY_DB ;
     ex:usedByApplication ex:LegacyBilling .
-ex:AP_INVOICES ex:usedByApplication ex:OracleERP .
+ex:SupplierInvoices ex:usedByApplication ex:FinanceERP .

@@ -18,7 +18,7 @@
 - **OWL 2 RL only,** in the owner's style.
 - **`ex:supportsProcess` must not be a sub-property of `ex:supports`.** A test checks that no `ex:BusinessProcess` is inferred to be an `ex:ITAsset`.
 - **The owner's original content** (everything up to and including the `ex:TableShape` block) is unchanged. A test compares it with the version in `main`.
-- **Naming:** generic system names, except `ex:OracleERP`. Fictional company.
+- **Naming:** generic system names, with no vendor or product names. Fictional company.
 - **Speed:** the shipped file loads and reasons in under 2 s.
 - **Generic tools:** the tool changes name no shipped term. `test_ontology_generic.py` must still pass.
 - **Desktop-only:** checks at 1440 px. Copy follows the README's Writing Guidelines.

@@ -28,7 +28,7 @@ The shipped ontology has 5 individuals, so every question has an obvious answer,
 
 **Anti-goals**
 - **Ontology-specific code.** The tool change is generic: `skos:altLabel` is a standard alias property.
-- **Unrealistic or branded data presented as real.** The data uses generic system names (General Ledger, HR Core, Web Shop), except for `ex:OracleERP`, which the owner's original file already has.
+- **Unrealistic or branded data presented as real.** The data uses generic system names (General Ledger, HR Core, Web Shop), with no vendor or product names.
 - **Rewriting the owner's file.** The existing classes, properties, shapes and the five original individuals stay exactly as written. The changes are additions.
 
 ## 3. Schema extension (in the owner's style: OWL 2 RL only)
@@ -54,10 +54,10 @@ The shipped ontology has 5 individuals, so every question has an obvious answer,
 |---|---|---|
 | Business units | 6 | Finance (existing), Human Resources, Sales, Operations, Procurement, IT |
 | Business processes | 10 | Order to Cash, Procure to Pay, Record to Report, Payroll, Hire to Retire, Customer Support, Inventory Management, Financial Close, Expense Management, Access Management. Each has an owner unit. |
-| Enterprise applications | 18 | Includes `ex:OracleERP` (existing). Each has an owner, a criticality (high, medium or low), and the processes it supports. |
+| Enterprise applications | 18 | Includes `ex:FinanceERP` (existing). Each has an owner, a criticality (high, medium or low), and the processes it supports. |
 | Servers | 24 | Production and test, with `ex:environment`. Some host several databases, which makes them single points of failure. |
 | Databases | 14 | Includes `ex:FIN_DB` (existing). Each is hosted on a server; a few are shared by several applications. |
-| Tables | about 60 | Includes `ex:AP_INVOICES` (existing). Some are used by several applications, so a table change crosses business units. |
+| Tables | about 60 | Includes `ex:SupplierInvoices` (existing). Some are used by several applications, so a table change crosses business units. |
 | Aliases | 15–20 | `skos:altLabel` on servers (hostnames such as `dbsrv01.corp.local`) and applications (short names such as "GL"). |
 
 **Deliberate gaps** that `validate` should report:
@@ -109,6 +109,6 @@ The shipped ontology has 5 individuals, so every question has an obvious answer,
 - **Business processes are not IT assets.** `supportsProcess` is kept out of `supports`, so the reasoner never classes a process as an asset. Processes are reached through the `impactsProcess` chain instead.
 - **`impactsProcess`** is defined as a property chain, matching the style of the owner's `impactsBusinessUnit`.
 - **Aliases use `skos:altLabel`,** the standard alias property, and the tools read it generically.
-- **Generic system names, except `Oracle ERP`,** which was already in the owner's file.
+- **Generic system names,** with no vendor or product names.
 - **A generator writes the data once;** only the Turtle file is committed.
 - **The samples change,** and the old business process sample becomes answerable.

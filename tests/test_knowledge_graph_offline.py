@@ -93,7 +93,7 @@ EXTRA_UNIT = """
 ex:LogisticsBU a ex:BusinessUnit ; rdfs:label "Logistics"@en .
 ex:FleetApp a ex:EnterpriseApplication ; rdfs:label "Fleet"@en ; ex:ownedByBusinessUnit ex:LogisticsBU ;
     ex:criticality "low" ; ex:hostedOn ex:opsapp01 .
-ex:GL_DB ex:supportsApplication ex:FleetApp .
+ex:LEDGER_DB ex:supportsApplication ex:FleetApp .
 """
 
 
