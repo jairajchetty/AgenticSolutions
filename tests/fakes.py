@@ -92,3 +92,10 @@ class NoLibrary:
 
     async def call(self, tool, args):
         return "Error: the library is unavailable."
+
+
+class NoOntology:
+    """An ontology client for building graphs only: any call says the ontology is unavailable."""
+
+    async def call(self, tool, args):
+        return "Error: the ontology is unavailable."

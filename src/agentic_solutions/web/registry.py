@@ -18,7 +18,9 @@ from agentic_solutions.agents.chat_agent import graph as chat_graph
 from agentic_solutions.agents.interrupt_chat_agent import graph as interrupt_graph
 from agentic_solutions.agents.qa_agent import graph as qa_graph
 from agentic_solutions.agents.secure_chat_agent import graph as secure_graph
+from agentic_solutions.agents.knowledge_graph_agent import graph as knowledge_graph
 from agentic_solutions.agents.rag_agent import graph as rag_graph
+from agentic_solutions.common.mcp_client import McpClient
 from agentic_solutions.agents.rag_agent.library import LibraryClient
 from agentic_solutions.agents.secure_chat_agent.guard import ThreatGuard
 from agentic_solutions.common.llm import LLMFactory, make_model
@@ -41,6 +43,7 @@ class BuildContext:
     issue_token: Callable[[dict], str] | None = None  # signs approval claims (the app holds the secret)
     auto_limit_zar: float = 5000
     library: LibraryClient | None = None  # the RAG demo's MCP client to the library server
+    ontology: McpClient | None = None  # the Knowledge Graph demo's MCP client to the ontology server
 
 
 @dataclass(frozen=True)
@@ -107,6 +110,12 @@ def _build_approval(c: BuildContext):
         checkpointer=c.checkpointer, llm_factory=c.llm_factory)
 
 
+def _build_knowledge_graph(c: BuildContext):
+    if c.ontology is None:
+        raise RuntimeError("the Knowledge Graph demo needs an ontology client")
+    return knowledge_graph.build_graph(ontology=c.ontology, checkpointer=c.checkpointer, llm_factory=c.llm_factory)
+
+
 def _build_rag(c: BuildContext):
     if c.library is None:
         raise RuntimeError("the RAG demo needs a library client")
@@ -169,6 +178,13 @@ PATTERNS: dict[str, PatternSpec] = {
               ("What does Satan mean by 'Better to reign in Hell'?",
                "What does Mammon propose in the council in Hell?", "How does the poem end?"),
               edge_labels=lambda limit: rag_graph.EDGE_LABELS, layout=rag_graph.LAYOUT),
+        _spec("knowledge_graph", "Knowledge Graph: answers from an ontology and a reasoner",
+              "The agent answers from an OWL ontology through an MCP tool; a reasoner supplies the facts it implies.",
+              "chat", _build_knowledge_graph, "knowledge_graph_agent",
+              ("Which business units are affected if DBServer01 fails?",
+               "What depends on the Finance database?",
+               "What business process is impacted by a change to the AP invoices table?"),
+              edge_labels=lambda limit: knowledge_graph.EDGE_LABELS, layout=knowledge_graph.LAYOUT),
     )
 }
 

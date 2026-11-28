@@ -26,6 +26,7 @@ class Settings:
     erp_db: str = "./data/erp.sqlite"
     erp_tenant_ttl_hours: float = 168
     library_dir: str = "./data/library"  # the RAG demo's Qdrant index and embedding models
+    ontology_file: str | None = None  # the Knowledge Graph demo's Turtle file; None: the shipped one
     # Where the server listens (also read by ``python -m agentic_solutions.web``).
     host: str = "127.0.0.1"
     port: int = 8000
@@ -53,6 +54,7 @@ class Settings:
             erp_db=env.get("ERP_DB") or cls.erp_db,
             erp_tenant_ttl_hours=float(env.get("ERP_TENANT_TTL_HOURS") or cls.erp_tenant_ttl_hours),
             library_dir=env.get("LIBRARY_DIR") or cls.library_dir,
+            ontology_file=env.get("ONTOLOGY_FILE") or None,
             host=env.get("HOST") or cls.host,
             port=int(env.get("PORT") or cls.port),
             openrouter_zdr=(env.get("OPENROUTER_ZDR") or "").strip().lower() in ("1", "true", "yes"),

@@ -414,10 +414,103 @@ RAG = Script(
     fallback=_rag_fallback,
 )
 
+# ------------------------------------------------------------------ knowledge graph
+#
+# The ontology and its reasoner are real; only the model's choices are scripted.
+# This is a teaching script for the shipped ontology, so its queries name that
+# ontology's terms (the server and the live agent stay generic). Each call reads
+# the tool results so far: the schema first (once per conversation), then the
+# sample's own steps, then an answer whose facts come from those results.
+
+KNOWLEDGE_GRAPH_SAMPLES = (
+    "Which business units are affected if DBServer01 fails?",
+    "What depends on the Finance database?",
+    "What business process is impacted by a change to the AP invoices table?",
+)
+_KG_IMPACT = "SELECT ?unit WHERE { ex:DBServer01 ex:impactsBusinessUnit ?unit }"
+_KG_DEPENDENTS = "SELECT ?asset WHERE { ?asset ex:dependsOn ex:FIN_DB } ORDER BY ?asset"
+
+
+def _kg_results(messages: list[BaseMessage]) -> tuple[str, dict[str, object], bool]:
+    """(this turn's question, its tool results by tool name, whether the thread has the schema)."""
+    human, turn = _this_turn(messages)
+    results: dict[str, object] = {}
+    for m in turn:
+        if m.type == "tool":
+            try:
+                results[m.name] = json.loads(_text_of(m))
+            except ValueError:
+                results[m.name] = _text_of(m)
+    has_schema = any(m.type == "tool" and m.name == "describe_schema" for m in messages)
+    return human.strip(), results, has_schema
+
+
+def _kg_fact(subject: str, prop: str, obj: str, inferred: bool) -> str:
+    return f"- {subject} {prop} {obj}" + (" (inferred)" if inferred else "")
+
+
+def _kg_answer(text: str, facts: list[str]) -> str:
+    listed = f"\n\nFacts:\n" + "\n".join(facts) if facts else ""
+    return f"{text}{listed}\n\n{OFFLINE_NOTE}"
+
+
+def _kg_step(messages: list[BaseMessage]) -> str | AIMessage:
+    question, results, has_schema = _kg_results(messages)
+    if not has_schema:
+        return _call("describe_schema")
+    if question == KNOWLEDGE_GRAPH_SAMPLES[0]:
+        if "find_entities" not in results:
+            return _call("find_entities", text="DBServer01")
+        if "query" not in results:
+            return _call("query", sparql=_KG_IMPACT)
+        units = [row["unit"] for row in results["query"].get("rows", [])] if isinstance(results["query"], dict) else []
+        if not units:
+            return _kg_answer("The ontology shows no business unit affected by DBServer01.", [])
+        if "explain" not in results:
+            return _call("explain", subject="ex:DBServer01", property="ex:impactsBusinessUnit", object=units[0])
+        path = results["explain"].get("path", []) if isinstance(results["explain"], dict) else []
+        facts = [_kg_fact("ex:DBServer01", "ex:impactsBusinessUnit", u, True) for u in units]
+        facts += [_kg_fact(s["subject"], s["property"], s["object"], False) for s in path]
+        return _kg_answer(
+            "If DBServer01 fails, the Finance business unit (" + ", ".join(units) + ") is affected. The reasoner "
+            "infers this: DBServer01 hosts the Finance database, which supports Oracle ERP, and Finance owns "
+            "Oracle ERP.", facts)
+    if question == KNOWLEDGE_GRAPH_SAMPLES[1]:
+        if "find_entities" not in results:
+            return _call("find_entities", text="Finance database")
+        if "query" not in results:
+            return _call("query", sparql=_KG_DEPENDENTS)
+        assets = [row["asset"] for row in results["query"].get("rows", [])] if isinstance(results["query"], dict) else []
+        if not assets:
+            return _kg_answer("Nothing in the ontology depends on the Finance database.", [])
+        return _kg_answer(
+            f"{len(assets)} assets depend on the Finance database: " + " and ".join(assets) + ". The reasoner "
+            "infers these dependencies from what the database supports and contains.",
+            [_kg_fact(a, "ex:dependsOn", "ex:FIN_DB", True) for a in assets])
+    if question == KNOWLEDGE_GRAPH_SAMPLES[2]:
+        schema = next((m for m in reversed(messages) if m.type == "tool" and m.name == "describe_schema"), None)
+        text = _text_of(schema).lower() if schema is not None else ""
+        if "process" in text:
+            return _kg_answer("The ontology has a process concept, but this offline script only covers the "
+                              "shipped ontology. Unlock Live mode to ask about it.", [])
+        return _kg_answer(
+            "The ontology doesn't model business processes, so it can't say which process a change to the AP "
+            "invoices table impacts. The closest things it models are business units and enterprise applications, "
+            "and the IT assets that support them.", [])
+    listed = "; ".join(f'"{q}"' for q in KNOWLEDGE_GRAPH_SAMPLES)
+    return _fallback(f"I answer questions from the enterprise ontology. Try: {listed}.")
+
+
+KNOWLEDGE_GRAPH = Script(
+    rules=(Rule(match=lambda _text: True, reply=_kg_step, kind="tools"),),
+    fallback=lambda _messages: _fallback("I answer questions from the enterprise ontology."),
+)
+
 SCRIPTS: dict[str, Script] = {
     "qa": QA,
     "chat_loop": CHAT_LOOP,
     "guardrail": GUARDRAIL,
     "approval": APPROVAL,
     "rag": RAG,
+    "knowledge_graph": KNOWLEDGE_GRAPH,
 }

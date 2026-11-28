@@ -4,7 +4,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from agentic_solutions.agents.interrupt_chat_agent.graph import build_graph
 from agentic_solutions.web.registry import PATTERNS, BuildContext, offline_factory, pattern_topology
 from agentic_solutions.web.topology import graph_topology
-from fakes import NoLibrary, UnreachableErp, make_guard, no_token
+from fakes import NoLibrary, NoOntology, UnreachableErp, make_guard, no_token
 
 MAX_SHORT = 16  # characters: longer labels crowd the drawing
 
@@ -12,7 +12,7 @@ MAX_SHORT = 16  # characters: longer labels crowd the drawing
 def ctx(pid, limit=5000):
     return BuildContext(llm_factory=offline_factory(pid, latency_scale=0), checkpointer=InMemorySaver(),
                         guard=make_guard(), erp=UnreachableErp(), issue_token=no_token, auto_limit_zar=limit,
-                        library=NoLibrary())
+                        library=NoLibrary(), ontology=NoOntology())
 
 
 def topology(pid, limit=5000):
@@ -69,7 +69,7 @@ def test_approval_layout_places_every_node():
 
 def test_fixed_layouts():
     # Approval and RAG are hand-placed: their labelled edges collide in the automatic layout.
-    assert {pid for pid, s in PATTERNS.items() if s.layout} == {"approval", "rag"}
+    assert {pid for pid, s in PATTERNS.items() if s.layout} == {"approval", "rag", "knowledge_graph"}
 
 
 def test_rag_layout_places_every_node_and_bends_both_pairs():
