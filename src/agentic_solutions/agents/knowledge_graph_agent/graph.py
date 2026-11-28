@@ -74,7 +74,7 @@ LAYOUT = {
     },
     "bends": {
         ("ask", "agent"): 70, ("agent", "ask"): 70,
-        ("agent", "tools"): 34,
+        ("agent", "tools"): 34, ("tools", "agent"): 34,
     },
 }
 

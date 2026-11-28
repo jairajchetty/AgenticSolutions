@@ -471,10 +471,11 @@ def _kg_step(messages: list[BaseMessage]) -> str | AIMessage:
         path = results["explain"].get("path", []) if isinstance(results["explain"], dict) else []
         facts = [_kg_fact("ex:DBServer01", "ex:impactsBusinessUnit", u, True) for u in units]
         facts += [_kg_fact(s["subject"], s["property"], s["object"], False) for s in path]
+        count = "1 business unit is" if len(units) == 1 else f"{len(units)} business units are"
         return _kg_answer(
-            "If DBServer01 fails, the Finance business unit (" + ", ".join(units) + ") is affected. The reasoner "
-            "infers this: DBServer01 hosts the Finance database, which supports Oracle ERP, and Finance owns "
-            "Oracle ERP.", facts)
+            f"If DBServer01 fails, {count} affected: " + " and ".join(units) + ". No fact in the file says so; "
+            "the reasoner infers it from what DBServer01 hosts, what that supports, and who owns it. "
+            "The facts below show the chain for " + units[0] + ".", facts)
     if question == KNOWLEDGE_GRAPH_SAMPLES[1]:
         if "find_entities" not in results:
             return _call("find_entities", text="Finance database")

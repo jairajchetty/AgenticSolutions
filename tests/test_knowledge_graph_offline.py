@@ -74,3 +74,28 @@ async def test_every_fact_comes_from_a_tool_result(run):
         seen = tool_text(messages)
         for s, p, o, _inferred in FACT.findall(messages[-1].content):
             assert s in seen and o in seen, (sample, s, p, o)
+
+
+HR_UNIT = """
+ex:HRBU a ex:BusinessUnit ; rdfs:label "Human Resources"@en .
+ex:PayrollApp a ex:EnterpriseApplication ; rdfs:label "Payroll"@en ; ex:ownedByBusinessUnit ex:HRBU .
+ex:FIN_DB ex:supportsApplication ex:PayrollApp .
+"""
+
+
+async def test_impact_answer_follows_the_data(tmp_path):
+    path = tmp_path / "enterprise.ttl"
+    path.write_text(ENTERPRISE.read_text() + HR_UNIT)
+    store = OntologyStore(path)
+    store.refresh()
+    async with InProcessMcpClient(build_server(store), unavailable="Error: unavailable") as client:
+        spec = PATTERNS["knowledge_graph"]
+        graph = spec.build(BuildContext(offline_factory("knowledge_graph", 0), InMemorySaver(), make_guard(),
+                                        ontology=client))
+        cfg = {"configurable": {"thread_id": "hr"}}
+        await graph.ainvoke(spec.start_input(), cfg)
+        await graph.ainvoke(Command(resume=SAMPLES[0]), cfg)
+        answer = (await graph.aget_state(cfg)).values["messages"][-1].content
+    body = answer.split("Facts:")[0]
+    assert "2 business units" in body and "ex:HRBU" in body and "ex:FinanceBU" in body
+    assert "the Finance business unit (" not in body
