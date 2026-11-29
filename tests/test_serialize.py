@@ -28,3 +28,11 @@ def test_pydantic_and_unknown_objects():
         score: int
     assert to_jsonable(P(score=3)) == {"score": 3}
     assert isinstance(to_jsonable(object()), str)
+
+def test_tool_results_keep_up_to_64_kb():
+    """A tool's result (often JSON) arrives whole in the state view, so it can be shown as a tree."""
+    body = '{"k": "' + "a" * 20000 + '"}'
+    assert message_to_dict(ToolMessage(body, tool_call_id="c1", name="describe_schema"))["content"] == body
+    huge = message_to_dict(ToolMessage("b" * 70000, tool_call_id="c1", name="t"))["content"]
+    assert len(huge) == 65537 and huge.endswith("…")
+    assert len(message_to_dict(AIMessage("c" * 5000))["content"]) == 4097   # other messages: still 4 KB
