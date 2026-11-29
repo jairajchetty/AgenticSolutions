@@ -92,6 +92,11 @@
         <section class="use-case" id="use-case" aria-label="Use case" hidden>
           <div class="use-case-text" id="use-case-text"></div>
         </section>
+        <!-- Patterns whose registry spec sets `overview`: a drawing of what the
+             ontology holds, in the dialog below. -->
+        <p class="overview-open" id="overview-open-row" hidden>
+          <button type="button" class="btn" id="overview-open">View the ontology</button>
+        </p>
       </section>
 
       <!-- A pattern with no demo yet: a note and the static diagram. No
@@ -183,5 +188,18 @@
   </footer>
 
   <div class="visually-hidden" id="announcer" aria-live="polite"></div>
+
+  <!-- "View the ontology": every entity and stated relation, one column per class. -->
+  <dialog class="overview" id="overview" aria-labelledby="overview-title">
+    <div class="overview-inner">
+      <header class="overview-head">
+        <h2 id="overview-title">What the ontology holds</h2>
+        <button type="button" class="btn" id="overview-close">Close</button>
+      </header>
+      <p class="overview-note" id="overview-note" hidden></p>
+      <div class="overview-graph" id="overview-graph"></div>
+      <div class="overview-legend" id="overview-legend"></div>
+    </div>
+  </dialog>
 </body>
 </html>

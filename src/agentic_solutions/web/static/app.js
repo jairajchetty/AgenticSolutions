@@ -12,6 +12,7 @@ import {
   ApiError, createThread as postThread, getCatalog, getCatalogPage, getPattern, getSession, getState, streamRun,
 } from "./api.js";
 import { renderGuide, renderInlineCode, splitPurpose, useCaseParagraphs } from "./guide.js";
+import { setupOverview } from "./overview.js";
 import { renderHome } from "./catalog.js";
 import { ABOUT, bindContact } from "./about.js";
 import { buildHero, playHero } from "./hero.js";
@@ -134,6 +135,7 @@ async function selectRoute(route) {
     const detail = page.demo ? await getPattern(page.demo) : null;
     if (token !== loadToken) return;
     renderPageChrome(page);
+    showOverviewButton(detail);
     if (detail) openLivePage(page, detail);
     else showGuideOnly(page);
     focusHeading("page-title");
@@ -203,6 +205,13 @@ function renderPageChrome(page) {
   document.title = `${listed} · ${page.category.name} · Agentic Patterns Studio`;
 }
 
+// "View the ontology" shows only on a demo whose registry spec sets `overview`.
+let overviewPattern = null;
+function showOverviewButton(detail) {
+  overviewPattern = detail?.overview ? detail.id : null;
+  $("overview-open-row").hidden = overviewPattern === null;
+}
+
 // The Guide (minus its title, which the purpose sheet shows) goes in the
 // Pattern guide sheet below the bench: "What it is" and "When to use it" first,
 // side by side, then the remaining sections. The purpose sheet holds only the
@@ -247,7 +256,7 @@ function leavePattern() {
 function stepWithArrows(e) {
   if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
-  if ($("pattern-view").hidden || $("stepper").hidden) return;
+  if ($("pattern-view").hidden || $("stepper").hidden || $("overview").open) return;
   const t = e.target;
   if (t instanceof Element && t.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
   e.preventDefault();
@@ -348,6 +357,8 @@ async function start() {
   bindContact(document.body);
   renderAbout();
   buildHero($("hero-graph"));
+  setupOverview({ button: $("overview-open"), dialog: $("overview"), close: $("overview-close"), note: $("overview-note"),
+                  graph: $("overview-graph"), legend: $("overview-legend"), getPatternId: () => overviewPattern });
   document.addEventListener("keydown", stepWithArrows);
   try {
     state.session = await getSession();
