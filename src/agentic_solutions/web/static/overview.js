@@ -10,25 +10,23 @@ export const PALETTE = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "
 export const SHAPES = ["ellipse", "round-rectangle", "rectangle", "barrel", "diamond", "hexagon",
                        "triangle", "pentagon", "octagon", "star", "vee", "tag"];
 const LIMIT = 400;
-const COLUMN_GAP = 220;   // px between columns at zoom 1
-const ROW_GAP = 15;       // px between rows at zoom 1
+const MARGIN = 16;         // px around the drawing
+const LABEL_ROOM = 190;   // px to the right of the last column, for its names
 
 const colourFor = (column) => PALETTE[Math.min(column, PALETTE.length - 1)];
 const shapeFor = (column) => SHAPES[column % SHAPES.length];
 
-// Columns spread across `width`; rows down `height`, scaled to the tallest
-// column, with shorter columns centred on it.
+// Columns spread across `width`; each column's entities spread evenly down
+// `height`, each in the middle of its own band, so a short column still fills it.
 export function positions(payload, { width, height }) {
   const at = new Map();
   if (payload.nodes.length === 0) return at;
   const column = new Map(payload.classes.map((c) => [c.id, c.column]));
   const size = new Map(payload.classes.map((c) => [c.id, c.count]));
   const columns = payload.classes.length;
-  const tallest = Math.max(...payload.classes.map((c) => c.count));
-  const step = height / Math.max(1, tallest - 1);
   for (const n of payload.nodes) {
-    const offset = ((tallest - size.get(n.cls)) * step) / 2;
-    at.set(n.id, { x: (column.get(n.cls) / Math.max(1, columns - 1)) * width, y: offset + n.row * step });
+    const band = height / size.get(n.cls);
+    at.set(n.id, { x: (column.get(n.cls) / Math.max(1, columns - 1)) * width, y: (n.row + 0.5) * band });
   }
   return at;
 }
@@ -103,21 +101,24 @@ function renderLegend(el, classes) {
   }));
 }
 
+// Laid out at zoom 1 to fill the dialog, so names show at their full size;
+// scroll to zoom and drag to pan from there.
 function draw(container, payload) {
-  const tallest = Math.max(...payload.classes.map((c) => c.count));
-  const at = positions(payload, { width: COLUMN_GAP * Math.max(1, payload.classes.length - 1),
-                                  height: ROW_GAP * Math.max(1, tallest - 1) });
+  const width = Math.max(200, container.clientWidth - 2 * MARGIN - LABEL_ROOM);
+  const height = Math.max(200, container.clientHeight - 2 * MARGIN);
+  const at = positions(payload, { width, height });
+  for (const p of at.values()) { p.x += MARGIN; p.y += MARGIN; }
   const style = new Map(payload.classes.map((c) => [c.id, { colour: colourFor(c.column), shape: shapeFor(c.column) }]));
   const elements = [
     ...payload.nodes.map((n) => ({ data: { id: n.id, label: n.label, ...style.get(n.cls) }, position: at.get(n.id) })),
     ...payload.edges.map((e, i) => ({ data: { id: `e${i}`, source: e.source, target: e.target, label: e.label } })),
   ];
   const cy = cytoscape({
-    container, elements, layout: { name: "preset" }, minZoom: 0.2, maxZoom: 4, wheelSensitivity: 0.3,
+    container, elements, layout: { name: "preset" }, zoom: 1, pan: { x: 0, y: 0 }, minZoom: 0.3, maxZoom: 4,
     style: [
       { selector: "node", style: {
-        "background-color": "data(colour)", shape: "data(shape)", width: 10, height: 10,
-        label: "data(label)", "font-family": "Public Sans", "font-size": 12, color: "#f3f6f8",
+        "background-color": "data(colour)", shape: "data(shape)", width: 9, height: 9,
+        label: "data(label)", "font-family": "Public Sans", "font-size": 11, color: "#f3f6f8",
         "text-valign": "center", "text-halign": "right", "text-margin-x": 5 } },
       { selector: "edge", style: {
         width: 1, "line-color": "#9cc7e8", opacity: 0.35, "curve-style": "straight",
@@ -127,7 +128,6 @@ function draw(container, payload) {
         "font-size": 10, color: "#9cc7e8", "text-background-color": "#0f2b46", "text-background-opacity": 1 } },
     ],
   });
-  cy.fit(undefined, 30);
   cy.on("mouseover", "node", (evt) => {
     const near = evt.target.closedNeighborhood();
     cy.elements().not(near).addClass("faded");

@@ -13,15 +13,14 @@ const PAYLOAD = {
 };
 const EMPTY = { classes: [], nodes: [], edges: [], too_large: false, entities: 0, error: null };
 
-test("positions puts columns across the width and centres short columns", () => {
+test("positions puts columns across the width and spreads each column over the height", () => {
   const at = positions(PAYLOAD, { width: 600, height: 300 });
   assert.equal(at.get("a0").x, 0);
-  assert.equal(at.get("c0").x, 600);
   assert.equal(at.get("b0").x, 300);
-  assert.equal(at.get("a0").y, 0);
-  assert.equal(at.get("a2").y, 300);
-  assert.equal(at.get("b0").y, 150);                       // one node, centred
-  assert.equal((at.get("c0").y + at.get("c1").y) / 2, 150); // two nodes, centred
+  assert.equal(at.get("c0").x, 600);
+  assert.deepEqual(["a0", "a1", "a2"].map((id) => at.get(id).y), [50, 150, 250]);
+  assert.equal(at.get("b0").y, 150);                        // one node, in the middle
+  assert.deepEqual(["c0", "c1"].map((id) => at.get(id).y), [75, 225]);
 });
 
 test("positions of an empty ontology is empty", () => {    // Review Focus 2

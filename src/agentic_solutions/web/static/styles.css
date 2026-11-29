@@ -573,6 +573,8 @@ h3 {
 .overview-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .overview-head h2 { margin: 0; font-size: var(--step-2); }
 .overview-note { margin: 0; color: var(--line); }
+.overview .btn { background: transparent; color: var(--paper); border-color: var(--line); }
+.overview .btn:hover { background: color-mix(in srgb, var(--line) 18%, transparent); }
 .overview-graph { flex: 1; min-height: 0; border: 1px solid var(--frame-rule); }
 .overview-legend { display: flex; flex-wrap: wrap; gap: 8px 22px; color: var(--line); }
 .overview-legend-item { display: inline-flex; align-items: center; gap: 6px; }
