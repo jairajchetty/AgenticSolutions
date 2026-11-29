@@ -56,6 +56,17 @@ export class OverviewSession {
   end() { this.#open = false; }
 }
 
+// A click closes the dialog only when the press and the release were both on
+// the backdrop: a pan released past the dialog's edge also "clicks" the dialog.
+export const closesOnClick = (downTarget, clickTarget, dialog) => downTarget === dialog && clickTarget === dialog;
+
+// Indices of the links whose two ends share a column: drawn straight, they
+// would run through every entity between them.
+export function sameColumnEdges(payload) {
+  const cls = new Map(payload.nodes.map((n) => [n.id, n.cls]));
+  return new Set(payload.edges.flatMap((e, i) => (cls.get(e.source) === cls.get(e.target) ? [i] : [])));
+}
+
 // ---------------------------------------------------------------- the dialog
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -108,10 +119,12 @@ function draw(container, payload) {
   const height = Math.max(200, container.clientHeight - 2 * MARGIN);
   const at = positions(payload, { width, height });
   for (const p of at.values()) { p.x += MARGIN; p.y += MARGIN; }
+  const same = sameColumnEdges(payload);
   const style = new Map(payload.classes.map((c) => [c.id, { colour: colourFor(c.column), shape: shapeFor(c.column) }]));
   const elements = [
     ...payload.nodes.map((n) => ({ data: { id: n.id, label: n.label, ...style.get(n.cls) }, position: at.get(n.id) })),
-    ...payload.edges.map((e, i) => ({ data: { id: `e${i}`, source: e.source, target: e.target, label: e.label } })),
+    ...payload.edges.map((e, i) => ({ data: { id: `e${i}`, source: e.source, target: e.target, label: e.label },
+                                       classes: same.has(i) ? "same-column" : "" })),
   ];
   const cy = cytoscape({
     container, elements, layout: { name: "preset" }, zoom: 1, pan: { x: 0, y: 0 }, minZoom: 0.3, maxZoom: 4,
@@ -123,6 +136,8 @@ function draw(container, payload) {
       { selector: "edge", style: {
         width: 1, "line-color": "#9cc7e8", opacity: 0.35, "curve-style": "straight",
         "target-arrow-shape": "triangle", "target-arrow-color": "#9cc7e8", "arrow-scale": 0.6 } },
+      { selector: "edge.same-column", style: { "curve-style": "unbundled-bezier", "control-point-distances": [-60],
+        "control-point-weights": [0.5] } },
       { selector: ".faded", style: { opacity: 0.08 } },
       { selector: "edge.lit", style: { opacity: 0.95, width: 1.5, label: "data(label)", "font-family": "Public Sans",
         "font-size": 10, color: "#9cc7e8", "text-background-color": "#0f2b46", "text-background-opacity": 1 } },
@@ -170,7 +185,9 @@ export function setupOverview({ button, dialog, close, note, graph, legend, getP
 
   button.addEventListener("click", open);
   close.addEventListener("click", () => dialog.close());
-  dialog.addEventListener("click", (evt) => { if (evt.target === dialog) dialog.close(); });  // the backdrop
+  let pressedOn = null;
+  dialog.addEventListener("pointerdown", (evt) => { pressedOn = evt.target; }, true);  // before the graph sees it
+  dialog.addEventListener("click", (evt) => { if (closesOnClick(pressedOn, evt.target, dialog)) dialog.close(); });
   dialog.addEventListener("close", () => {
     session.end();
     cy?.destroy(); cy = null;

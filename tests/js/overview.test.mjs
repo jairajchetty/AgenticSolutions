@@ -1,7 +1,7 @@
 // Unit tests for the ontology overview's pure helpers: positions, notes and the session guard.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { OverviewSession, overviewNote, positions } from "../../src/agentic_solutions/web/static/overview.js";
+import { OverviewSession, closesOnClick, overviewNote, positions, sameColumnEdges } from "../../src/agentic_solutions/web/static/overview.js";
 
 const cls = (id, column, count) => ({ id, label: id, count, column });
 const node = (id, c, row) => ({ id, label: id, cls: c, row });
@@ -47,4 +47,17 @@ test("a session token goes stale when the dialog closes or opens again", () => {
   assert.ok(session.isCurrent(second));
   session.end();
   assert.ok(!session.isCurrent(second));
+});
+
+test("only a press and release both on the backdrop close the dialog", () => {   // review: drag out
+  const dialog = {}, graph = {};
+  assert.ok(closesOnClick(dialog, dialog, dialog));
+  assert.ok(!closesOnClick(graph, dialog, dialog));   // a pan released past the edge
+  assert.ok(!closesOnClick(dialog, graph, dialog));
+});
+
+test("links inside one column are marked so they curve around the entities between", () => {  // review
+  const payload = { ...PAYLOAD, edges: [{ source: "a0", target: "a2", label: "p" },
+                                        { source: "a0", target: "b0", label: "p" }] };
+  assert.deepEqual([...sameColumnEdges(payload)], [0]);
 });
