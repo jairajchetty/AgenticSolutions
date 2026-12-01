@@ -127,7 +127,17 @@ categories:
         builds_on: [memory/session, cognitive/react, execution/tool-use]
 
       - id: knowledge-graph
-        name: Knowledge Graph
+        name: Knowledge Graph - Ontology-Guided Graph Reasoning
+        use_case: |
+          Contextual knowledge of an organisation may reside across many systems, in different formats, and with varying levels of structure. It can be expensive, inconsistent, and error-prone for an LLM to derive this context directly from raw sources on demand.
+          
+          A knowledge graph provides a unified representation of entities, concepts, and their relationships that can be queried, traversed, and reasoned over.
+          
+          Knowledge graphs have roots in Tim Berners-Lee's Semantic Web vision from the early 2000s. The Semantic Web aimed to make data machine-readable by representing meaning explicitly rather than relying purely on human interpretation. While the Semantic Web did not become the dominant architecture for the public web, it produced a set of influential standards including RDF, RDFS, OWL, and SPARQL that remain widely used in knowledge modelling and enterprise knowledge graphs.
+          
+          A knowledge graph is a structured representation of entities and their relationships. It may be implemented using RDF triples, property graph databases such as Neo4j, or a combination of both. An ontology defines the meaning of the graph by describing entity types, relationship types, constraints, and inference rules.
+          
+          In this implementation, the agent answers questions about an organisation through the knowledge graph rather than directly against source systems. It first discovers the ontology using describe_schema, learns the available entities, relationships, and properties, maps the user's question to the ontology, then traverses and queries the graph to retrieve relevant facts and explain the results. 
         description: Reason over entities and relationships
         aliases: [graph RAG, entity memory, ontology]
         demo: knowledge_graph
