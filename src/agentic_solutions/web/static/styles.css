@@ -560,6 +560,25 @@ h3 {
 .use-case { max-width: 120ch; margin-top: 16px; color: var(--ink); font-size: var(--step-0); }
 .use-case-text p { margin: 0; line-height: 1.6; }
 .use-case-text p + p { margin-top: 1em; }
+.overview-open { margin: 16px 0 0; }
+
+/* "View the ontology": the drawing on the navy frame, in a modal dialog. The
+   dialog itself has no padding, so a click on it is a click on the backdrop. */
+.overview {
+  width: 92vw; height: 88vh; max-width: none; max-height: none;
+  padding: 0; border: 1px solid var(--frame-rule); background: var(--navy); color: var(--paper);
+}
+.overview::backdrop { background: color-mix(in srgb, var(--navy) 70%, transparent); }
+.overview-inner { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 20px 24px; }
+.overview-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.overview-head h2 { margin: 0; font-size: var(--step-2); }
+.overview-note { margin: 0; color: var(--line); }
+.overview .btn { background: transparent; color: var(--paper); border-color: var(--line); }
+.overview .btn:hover { background: color-mix(in srgb, var(--line) 18%, transparent); }
+.overview-graph { flex: 1; min-height: 0; border: 1px solid var(--frame-rule); }
+.overview-legend { display: flex; flex-wrap: wrap; gap: 8px 22px; color: var(--line); }
+.overview-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.overview-legend-item b { color: var(--paper); }
 
 /* A drawing on the navy frame: the live trace or the static diagram. The body's
    drafting grid shows through; a hairline frame marks the drawing's edge. */

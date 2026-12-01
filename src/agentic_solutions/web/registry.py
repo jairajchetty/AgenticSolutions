@@ -61,6 +61,7 @@ class PatternSpec:
     # (source, target) -> (short label, full rule), given the auto-approve limit
     edge_labels: Callable[[float], dict] = lambda limit: {}
     layout: dict | None = None  # fixed node positions and edge bends; None: automatic layout
+    overview: bool = False  # the page offers "View the ontology": a drawing of what the ontology holds
 
 
 def _chat_input(text: str) -> Command:
@@ -132,6 +133,7 @@ def _spec(
     samples: tuple[str, ...],
     edge_labels: Callable[[float], dict] = lambda limit: {},
     layout: dict | None = None,
+    overview: bool = False,
 ) -> PatternSpec:
     chat = mode == "chat"
     return PatternSpec(
@@ -143,6 +145,7 @@ def _spec(
         samples=samples,
         edge_labels=edge_labels,
         layout=layout,
+        overview=overview,
     )
 
 
@@ -185,7 +188,8 @@ PATTERNS: dict[str, PatternSpec] = {
                "Which business units are affected if dbsrv01 fails?",
                "Which high-criticality applications run on only one server?",
                "What does the outage of the Web Shop cost per hour?"),
-              edge_labels=lambda limit: knowledge_graph.EDGE_LABELS, layout=knowledge_graph.LAYOUT),
+              edge_labels=lambda limit: knowledge_graph.EDGE_LABELS, layout=knowledge_graph.LAYOUT,
+              overview=True),
     )
 }
 
