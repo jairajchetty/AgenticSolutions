@@ -10,6 +10,11 @@ ROLES = {"human": "user", "ai": "assistant", "tool": "tool", "system": "system"}
 ROLE_NAMES = set(ROLES.values())
 
 
+# A tool's result is often JSON (the ontology's schema runs past 4 KB); kept whole up
+# to 64 KB so the state view can show it as a tree rather than a cut string.
+TOOL_LIMIT = 65536
+
+
 def _cut(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[:limit] + "…"
 
@@ -17,7 +22,8 @@ def _cut(text: str, limit: int) -> str:
 def message_to_dict(msg, limit: int = 4096) -> dict:
     if msg.type == "remove":
         return {"role": "remove", "id": msg.id}
-    out = {"role": ROLES.get(msg.type, msg.type), "content": _cut(text_of(msg), limit)}
+    cut = max(limit, TOOL_LIMIT) if msg.type == "tool" else limit
+    out = {"role": ROLES.get(msg.type, msg.type), "content": _cut(text_of(msg), cut)}
     tool_calls = getattr(msg, "tool_calls", None)
     if tool_calls:
         out["tool_calls"] = to_jsonable(
