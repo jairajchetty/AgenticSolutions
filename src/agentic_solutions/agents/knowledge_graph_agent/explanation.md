@@ -1,4 +1,4 @@
-# Knowledge Graph
+# Knowledge Graph - Ontology-Guided Graph Reasoning
 
 ## What it is
 The Knowledge Graph pattern answers questions from a structured model of things and how they connect, such as systems, teams and the dependencies between them.

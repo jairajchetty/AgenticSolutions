@@ -15,7 +15,7 @@ EXPECTED = {
     "memory/session": ('Session', 'Remember the current conversation', ('short-term memory', 'thread', 'conversation history', 'checkpointer')),
     "memory/episodic": ('Episodic', 'Recall past interactions with this user', ('long-term memory', 'user memory', 'experiences')),
     "memory/rag": ('Retrieval Augmented Generation (RAG)', 'Look up facts from a document store', ('RAG', 'retrieval', 'vector search', 'knowledge base')),
-    "memory/knowledge-graph": ('Knowledge Graph', 'Reason over entities and relationships', ('graph RAG', 'entity memory', 'ontology')),
+    "memory/knowledge-graph": ('Knowledge Graph - Ontology-Guided Graph Reasoning', 'Reason over entities and relationships', ('graph RAG', 'entity memory', 'ontology')),
     "execution/tool-use": ('Tool Use', 'Call functions and APIs', ('function calling', 'tools', 'actions')),
     "execution/routing": ('Routing', 'Send each request to the right specialist', ('router', 'classifier', 'intent routing', 'dispatch')),
     "execution/workflow": ('Workflow', 'Run fixed steps defined in code', ('pipeline', 'prompt chaining', 'DAG')),
