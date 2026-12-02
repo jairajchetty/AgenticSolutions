@@ -15,6 +15,7 @@ from langchain_core.messages import AIMessage, BaseMessage
 
 from agentic_solutions.agents.swarm_agent.prompts import TRIP_FILE
 from agentic_solutions.agents.swarm_agent.tools import SET_BRIEF, SUBMIT, TRANSFER, WRITE_REPORT
+from agentic_solutions.mcp_servers.travel.store import HOTELS
 from agentic_solutions.web.offline.model import Rule, Script
 
 OFFLINE_NOTE = "(Offline demo: scripted response. Unlock Live mode for real answers.)"
@@ -554,11 +555,19 @@ _CHANGE = re.compile(r"\b(?:swap|change|different|cheaper|instead|another|replac
 _CHANGE_TO = (("hotel", r"\b(?:hotel|stay|accommodation)\b"), ("flight", r"\b(?:flights?|airline)\b"),
               ("restaurants", r"\b(?:restaurants?|dinners?|meals?|eat)\b"),
               ("activities", r"\b(?:activit(?:y|ies)|things to do)\b"))
+_HOTEL_AREAS = tuple(dict.fromkeys(area for _id, _name, area, *_ in HOTELS))
 _REPORT_NUDGE = "Write the report with write_report first."
 _RAIN_REFUSED = "Error: rain is forecast"
 _COST_CATEGORY = {"Flights:": "flight", "Hotel:": "hotel", "Activity:": "activities", "Meal:": "restaurants"}
 _CHEAPER = {"flight": "a cheaper flight", "hotel": "a cheaper hotel", "activities": "cheaper activities",
             "restaurants": "cheaper restaurants"}
+
+
+def _hotel_area(text: str) -> str | None:
+    """The Cape Town area a request names, if any; "the beach" means Camps Bay."""
+    lowered = text.lower()
+    named = next((area for area in _HOTEL_AREAS if area.lower() in lowered), None)
+    return named or ("Camps Bay" if "beach" in lowered else None)
 
 
 def _trip_details(text: str) -> dict:
@@ -628,8 +637,8 @@ def _searches(agent: str, trip: dict) -> list[tuple[str, dict]]:
                                     "return_date": brief["end_date"], "travellers": brief["travellers"]})]
     if agent == "hotel":
         args = {"check_in": brief["start_date"], "check_out": brief["end_date"], "travellers": brief["travellers"]}
-        if task and "beach" in json.dumps(task).lower():
-            args["area"] = "Camps Bay"
+        if task and (area := _hotel_area(task.get("request") or "")):
+            args["area"] = area
         return [("search_hotels", args)]
     if agent == "weather":
         return [("get_forecast", {"start_date": brief["start_date"], "days": brief["nights"] + 1})]
@@ -811,7 +820,9 @@ def _swarm_itinerary(messages: list[BaseMessage], trip: dict) -> str | AIMessage
     if _CHANGE.search(text):
         for peer, pattern in _CHANGE_TO:
             if re.search(pattern, text, re.IGNORECASE):
-                return _transfer(peer, f"The user asked for a change to the {peer}", text)
+                area = _hotel_area(text) if peer == "hotel" else None
+                request = f"Find a hotel in {area} that keeps the trip within budget." if area else text
+                return _transfer(peer, f"The user asked for a change to the {peer}", request)
     return _swarm_answer(trip)
 
 

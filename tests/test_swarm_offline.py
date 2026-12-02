@@ -91,10 +91,12 @@ async def test_summer_sample_has_no_rain_swap(swarm):
 async def test_followup_offline(swarm):
     t = await swarm("followup")
     replaced = (await t.send(WINTER))["reports"][-1]["report"]["hotel"]
-    values = await t.send("Swap the hotel for something near the beach")
+    values = await t.send("Swap the hotel for something in the City Bowl")
     assert [r["turn"] for r in values["reports"]] == [0, 1]
     report = values["reports"][-1]["report"]
-    assert report["hotel"]["area"] == "Camps Bay" and report["hotel"]["id"] != replaced["id"]
+    assert report["hotel"]["area"] == "City Bowl" and report["hotel"]["id"] != replaced["id"]
+    assert report["hotel"]["stars"] >= 4
+    assert {h["area"] for h in values["hotel"]["options"]} == {"City Bowl"}  # Hotel searched the area asked for
     assert chosen_handoffs(values, turn=1)[0] == ("itinerary", "hotel")
     assert rainy_outdoor(report) == [] and report["costs"]["within_budget"] is True
 
