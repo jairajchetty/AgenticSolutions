@@ -560,6 +560,9 @@ h3 {
 .use-case { max-width: 120ch; margin-top: 16px; color: var(--ink); font-size: var(--step-0); }
 .use-case-text p { margin: 0; line-height: 1.6; }
 .use-case-text p + p { margin-top: 1em; }
+/* A diagram placed in the use case by `[diagram N]`, inline SVG at the column's width. */
+.use-case-diagram { margin: 1.25em 0; }
+.use-case-diagram svg { display: block; width: 100%; height: auto; }
 .overview-open { margin: 16px 0 0; }
 
 /* "View the ontology": the drawing on the navy frame, in a modal dialog. The

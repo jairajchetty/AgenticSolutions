@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 350" role="img" aria-labelledby="kga-title kga-desc" class="kga">
+  <title id="kga-title">How the Knowledge Graph agent reaches the ontology</title>
+  <desc id="kga-desc">The agent calls the MCP server's tools and reads their results. The MCP server has six read-only tools: describe_schema, find_entities, describe_entity, query, explain and validate. It reads from the reasoner, which applies OWL 2 RL rules over the ontology model in enterprise.ttl.</desc>
+  <style>
+    .kga text { font-family: "Public Sans", system-ui, sans-serif; fill: var(--ink, #13202b); }
+    .kga .box { fill: var(--paper-sunk, #e9eff4); stroke: var(--rule-strong, #7d97ad); stroke-width: 1.5; }
+    .kga .name { font-size: 17px; font-weight: 600; }
+    .kga .sub { font-size: 13px; fill: var(--muted-ink, #51606d); }
+    .kga .head { font-size: 12px; font-weight: 600; fill: var(--muted-ink, #51606d); letter-spacing: 0.04em; }
+    .kga .tool { font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace; font-size: 13px; }
+    .kga .what { font-size: 13px; }
+    .kga .rule { stroke: var(--rule, #c4d9ea); stroke-width: 1; }
+    .kga .table { fill: var(--paper, #f3f6f8); stroke: var(--rule, #c4d9ea); }
+    .kga .flow { stroke: var(--ink, #13202b); stroke-width: 1.5; fill: none; }
+    .kga .tip { fill: var(--ink, #13202b); }
+    .kga .label { font-size: 12px; fill: var(--muted-ink, #51606d); }
+  </style>
+  <defs>
+    <marker id="kga-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="tip" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+
+  <!-- Agent -->
+  <rect class="box" x="10" y="125" width="150" height="100" rx="6"/>
+  <text class="name" x="85" y="170" text-anchor="middle">Agent</text>
+  <text class="sub" x="85" y="192" text-anchor="middle">LLM + loop</text>
+
+  <!-- Agent ⇄ MCP server -->
+  <line class="flow" x1="162" y1="160" x2="246" y2="160" marker-end="url(#kga-arrow)"/>
+  <text class="label" x="205" y="152" text-anchor="middle">tool calls</text>
+  <line class="flow" x1="246" y1="192" x2="164" y2="192" marker-end="url(#kga-arrow)"/>
+  <text class="label" x="205" y="210" text-anchor="middle">results</text>
+
+  <!-- MCP server with its tools -->
+  <rect class="box" x="250" y="10" width="440" height="330" rx="6"/>
+  <text class="name" x="470" y="38" text-anchor="middle">MCP server</text>
+  <text class="sub" x="470" y="58" text-anchor="middle">six read-only tools</text>
+  <rect class="table" x="266" y="72" width="408" height="254" rx="4"/>
+  <text class="head" x="280" y="94">TOOL</text>
+  <text class="head" x="430" y="94">WHAT IT DOES</text>
+  <line class="rule" x1="266" y1="104" x2="674" y2="104"/>
+  <text class="tool" x="280" y="128">describe_schema</text><text class="what" x="430" y="128">classes and properties</text>
+  <line class="rule" x1="276" y1="141" x2="664" y2="141"/>
+  <text class="tool" x="280" y="165">find_entities</text><text class="what" x="430" y="165">search names and labels</text>
+  <line class="rule" x1="276" y1="178" x2="664" y2="178"/>
+  <text class="tool" x="280" y="202">describe_entity</text><text class="what" x="430" y="202">every fact on one entity</text>
+  <line class="rule" x1="276" y1="215" x2="664" y2="215"/>
+  <text class="tool" x="280" y="239">query</text><text class="what" x="430" y="239">SPARQL, stated or inferred</text>
+  <line class="rule" x1="276" y1="252" x2="664" y2="252"/>
+  <text class="tool" x="280" y="276">explain</text><text class="what" x="430" y="276">why an inferred fact holds</text>
+  <line class="rule" x1="276" y1="289" x2="664" y2="289"/>
+  <text class="tool" x="280" y="313">validate</text><text class="what" x="430" y="313">SHACL check</text>
+
+  <!-- MCP server → Reasoner -->
+  <line class="flow" x1="692" y1="175" x2="756" y2="175" marker-end="url(#kga-arrow)"/>
+  <text class="label" x="725" y="166" text-anchor="middle">reads</text>
+
+  <!-- Reasoner -->
+  <rect class="box" x="760" y="125" width="140" height="100" rx="6"/>
+  <text class="name" x="830" y="163" text-anchor="middle">Reasoner</text>
+  <text class="sub" x="830" y="185" text-anchor="middle">OWL 2 RL</text>
+  <text class="sub" x="830" y="203" text-anchor="middle">(owlrl)</text>
+
+  <!-- Reasoner → Ontology model -->
+  <line class="flow" x1="902" y1="175" x2="996" y2="175" marker-end="url(#kga-arrow)"/>
+  <text class="label" x="949" y="166" text-anchor="middle">reasons over</text>
+
+  <!-- Ontology model -->
+  <rect class="box" x="1000" y="115" width="170" height="120" rx="6"/>
+  <text class="name" x="1085" y="150" text-anchor="middle">Ontology model</text>
+  <text class="tool" x="1085" y="174" text-anchor="middle">enterprise.ttl</text>
+  <text class="sub" x="1085" y="196" text-anchor="middle">classes, properties,</text>
+  <text class="sub" x="1085" y="214" text-anchor="middle">individuals</text>
+</svg>

@@ -387,6 +387,7 @@ def _catalog_pages(registry: dict[str, PatternSpec], topologies: dict[str, dict]
                 "demo": demo, "demo_title": registry[demo].title if demo else None,
                 "explanation_md": (AGENTS_DIR / t.folder / "explanation.md").read_text(encoding="utf-8"),
                 "use_case": t.use_case,
+                "use_case_diagrams": list(t.use_case_diagrams),
                 "topology": topologies[demo] if demo else _skeleton_topology(t.folder),
                 "prev": prev, "next": next_,
             }

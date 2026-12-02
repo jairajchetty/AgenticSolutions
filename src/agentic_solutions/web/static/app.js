@@ -11,7 +11,7 @@
 import {
   ApiError, createThread as postThread, getCatalog, getCatalogPage, getPattern, getSession, getState, streamRun,
 } from "./api.js";
-import { renderGuide, renderInlineCode, splitPurpose, useCaseParagraphs } from "./guide.js";
+import { renderGuide, renderInlineCode, splitPurpose, useCaseBlocks } from "./guide.js";
 import { setupOverview } from "./overview.js";
 import { renderHome } from "./catalog.js";
 import { ABOUT, bindContact } from "./about.js";
@@ -185,6 +185,26 @@ function renderCrumbs(page) {
   }
 }
 
+// A use-case diagram (catalog.yaml `use_case_diagrams`): the SVG is fetched and
+// placed inline, so it draws in the page's own fonts. A fetch that lands after
+// the page changed finds its figure detached and is dropped.
+function useCaseDiagram(file) {
+  const figure = document.createElement("figure");
+  figure.className = "use-case-diagram";
+  const failed = () => {
+    if (figure.isConnected) figure.replaceChildren("This diagram could not be loaded.");
+  };
+  fetch(`/static/diagrams/${encodeURIComponent(file)}`)
+    .then((resp) => (resp.ok ? resp.text() : Promise.reject(new Error(String(resp.status)))))
+    .then((text) => {
+      const svg = new DOMParser().parseFromString(text, "image/svg+xml").documentElement;
+      if (svg.nodeName !== "svg") return failed();
+      if (figure.isConnected) figure.replaceChildren(document.importNode(svg, true));
+    })
+    .catch(failed);
+  return figure;
+}
+
 // The heading, breadcrumb and title every pattern page shares (Catalog spec
 // §4.3). The heading is the content's own name (ReAct, for Tool Use); a
 // cross-list says so underneath.
@@ -194,11 +214,12 @@ function renderPageChrome(page) {
   const note = $("page-note");
   note.hidden = page.target === page.route;
   note.textContent = note.hidden ? "" : `${listed} is listed under ${page.category.name}; it opens the ${page.name} page.`;
-  const paragraphs = useCaseParagraphs(page.use_case);
-  $("use-case").hidden = paragraphs.length === 0;
-  $("use-case-text").replaceChildren(...paragraphs.map((text) => {
+  const blocks = useCaseBlocks(page.use_case, page.use_case_diagrams);
+  $("use-case").hidden = blocks.length === 0;
+  $("use-case-text").replaceChildren(...blocks.map((block) => {
+    if (block.diagram !== undefined) return useCaseDiagram(block.diagram);
     const p = document.createElement("p");
-    p.textContent = text;
+    p.textContent = block.text;
     return p;
   }));
   renderCrumbs(page);
