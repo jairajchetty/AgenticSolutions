@@ -768,6 +768,8 @@ h3 {
 .json-row { padding-left: 1em; overflow-wrap: anywhere; }
 .json-key, .json-shape, .json-empty { color: var(--muted-ink); }
 .json-string { color: var(--ink); white-space: pre-wrap; }
+/* JSON text (a tool's result), pretty-printed: indented, one field per line. */
+.json-text { margin: 4px 0 0; color: var(--ink); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 .json-number, .json-boolean { color: var(--navy); font-weight: 600; }
 .json-null { color: var(--muted-ink); font-style: italic; }
 

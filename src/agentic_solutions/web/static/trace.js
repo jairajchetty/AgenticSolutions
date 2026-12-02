@@ -29,9 +29,30 @@ function merge(acc, update) {
   return next;
 }
 
+// A tool's result often arrives as JSON text. A string holding a JSON object or
+// array comes back indented, one field per line; anything else (including JSON
+// cut short with "…") gives null and is shown as a plain string.
+export function prettyJson(text) {
+  const trimmed = text.trim();
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return null;
+  try {
+    const value = JSON.parse(trimmed);
+    return value !== null && typeof value === "object" ? JSON.stringify(value, null, 2) : null;
+  } catch {
+    return null;
+  }
+}
+
 function scalar(value) {
-  const span = document.createElement("span");
   const type = value === null ? "null" : typeof value;
+  const pretty = type === "string" ? prettyJson(value) : null;
+  if (pretty !== null) {
+    const pre = document.createElement("pre");
+    pre.className = "json-text";
+    pre.textContent = pretty;
+    return pre;
+  }
+  const span = document.createElement("span");
   span.className = `json-${type}`;
   span.textContent = type === "string" ? JSON.stringify(value) : String(value);
   return span;
