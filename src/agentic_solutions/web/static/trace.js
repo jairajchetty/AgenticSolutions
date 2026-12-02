@@ -29,9 +29,30 @@ function merge(acc, update) {
   return next;
 }
 
+// A tool's result often arrives as JSON text. A string holding a JSON object or
+// array comes back indented, one field per line; anything else (including JSON
+// cut short with "…") gives null and is shown as a plain string.
+export function prettyJson(text) {
+  const trimmed = text.trim();
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return null;
+  try {
+    const value = JSON.parse(trimmed);
+    return value !== null && typeof value === "object" ? JSON.stringify(value, null, 2) : null;
+  } catch {
+    return null;
+  }
+}
+
 function scalar(value) {
-  const span = document.createElement("span");
   const type = value === null ? "null" : typeof value;
+  const pretty = type === "string" ? prettyJson(value) : null;
+  if (pretty !== null) {
+    const pre = document.createElement("pre");
+    pre.className = "json-text";
+    pre.textContent = pretty;
+    return pre;
+  }
+  const span = document.createElement("span");
   span.className = `json-${type}`;
   span.textContent = type === "string" ? JSON.stringify(value) : String(value);
   return span;
@@ -44,26 +65,8 @@ function keyLabel(key) {
   return span;
 }
 
-// A tool's result often arrives as JSON text. A string that holds a JSON object
-// or array is read as JSON, so it shows as a tree, not one escaped line; any
-// other string (including JSON cut short with "…") stays a string.
-export function jsonInText(text) {
-  const trimmed = text.trim();
-  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return null;
-  try {
-    const value = JSON.parse(trimmed);
-    return value !== null && typeof value === "object" ? value : null;
-  } catch {
-    return null;
-  }
-}
-
 // Render a JSON value as nested <details> blocks (collapsible), text only.
 function renderJson(value, key, depth = 0) {
-  if (typeof value === "string") {
-    const parsed = jsonInText(value);
-    if (parsed !== null) return renderJson(parsed, key, depth);
-  }
   if (value === null || typeof value !== "object") {
     const row = document.createElement("div");
     row.className = "json-row";
