@@ -231,7 +231,7 @@ export function createConsole(el, { mode, samples = [], lanes = [], onSend, onDe
       box.append(dl);
     }
     if (s.days.length) {
-      box.append(reportTable("Day plan", [["Date", ""], ["Weather", ""], ["Morning", ""], ["Afternoon", ""], ["Evening", ""]],
+      box.append(reportTable("Day plan", [["Date", "report-date"], ["Weather", ""], ["Morning", ""], ["Afternoon", ""], ["Evening", ""]],
         s.days.map((d) => [d.date, d.weather, d.morning, d.afternoon, d.evening])));
     }
     if (s.costs.length) {

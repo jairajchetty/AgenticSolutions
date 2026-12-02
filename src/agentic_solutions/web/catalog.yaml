@@ -89,6 +89,15 @@ categories:
       - id: swarm
         name: Swarm
         description: Peers hand work to each other directly
+        use_case: |
+          Planning a trip draws on several specialists: flights, hotels, weather, activities and restaurants, then a cost check and a day plan. No single step knows enough to direct the others, and the best next step depends on what the last one found.
+
+          In this implementation, eight agents plan a trip to Cape Town with no manager. Intake turns the request into a brief and asks for anything missing. Five researchers then search a travel MCP server at the same time, each recording its own choice. Budget totals the trip with the server's cost tool and hands a cut to whichever researcher can save the most; Itinerary writes the day plan and hands a rainy outdoor day back to Activities.
+
+          Each handoff carries a reason and a request, and is logged, so the run can be followed afterwards. The rules that matter are enforced in code rather than left to the model: who may hand to whom, a limit of six handoffs per message, costs only from the cost tool, and no outdoor activity on a rainy day. The active agent is saved with the conversation, so a follow-up such as a different hotel goes straight to Itinerary.
+
+          [diagram 1]
+        use_case_diagrams: [swarm-architecture.svg]
         aliases: [handoffs, peer-to-peer, network]
         demo: swarm
         folder: swarm_agent

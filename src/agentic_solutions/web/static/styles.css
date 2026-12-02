@@ -931,7 +931,7 @@ h3 {
   display: grid;
   align-content: start;
   gap: 2px;
-  padding: 6px 10px 8px;
+  padding: 6px 8px 8px;
   background: var(--paper);
   border: 1px solid var(--rule);
   border-left: 3px solid var(--rule);
@@ -940,10 +940,17 @@ h3 {
 .lane-running { border-left-color: var(--amber); }
 .lane-done { border-left-color: var(--ink); }
 .lane-error { border-left-color: var(--signal-red); }
-.lane-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-.lane-name { font-family: var(--font-display); font-weight: 600; }
+.lane-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
+.lane-name {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .lane-idle .lane-name { color: var(--muted-ink); }
-.lane-mark { font-weight: 700; }
+.lane-mark { flex-shrink: 0; font-weight: 700; }
 .lane-tool {
   overflow: hidden;
   font-size: 0.8125rem;
@@ -951,6 +958,7 @@ h3 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.lane-tool:empty { display: none; }
 .lane-summary { margin: 0; font-size: 0.875rem; overflow-wrap: anywhere; }
 .lane-summary:empty { display: none; }
 
@@ -975,7 +983,9 @@ h3 {
 }
 .report-title { margin: 0; font-size: var(--step-1); line-height: 1.2; }
 .report-summary { margin: 0; }
-.report-table td { overflow-wrap: anywhere; }
+.report-table td { overflow-wrap: break-word; }
+.approval-table .report-date { white-space: nowrap; }
+.report-table.approval-table th, .report-table.approval-table td { padding: 6px 8px; font-size: 0.875rem; }
 .approval-table tfoot > tr.report-budget > * {
   padding-top: 0;
   font-weight: 400;
