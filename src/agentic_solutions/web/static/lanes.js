@@ -3,6 +3,7 @@
 // Pure helpers for console.js: no DOM here, so node:test covers them.
 //   emptyGroup(lanes)        -> {agents: {[agent]: {status, tool, summary}}, notes: []}
 //   applyLane(group, evt)    -> a new group, after a `lane`, `handoff` or `error` event
+//   showsSteps(lanes)        -> false when tool chips and tokens stay out of the chat
 //   turnsFromState(values)   -> one entry per user message, from the state's logs
 //   reportSections(report)   -> what the report card shows
 
@@ -11,12 +12,17 @@ const IDLE = { status: "idle", tool: "", summary: "" };
 export const agentName = (id) => (id ? id.charAt(0).toUpperCase() + id.slice(1) : "");
 export const rand = (n) => `R${Number(n).toLocaleString("en-US")}`;
 
+// A pattern with lanes shows its agents' work as lanes, handoff notes and the
+// report, so raw tool chips and stray tokens stay out of the chat (they would
+// bury the report, and a reload has none). The state panel still lists them.
+export const showsSteps = (lanes) => !lanes || lanes.length === 0;
+
 export function emptyGroup(lanes) {
   return { agents: Object.fromEntries(lanes.map((a) => [a, { ...IDLE }])), notes: [] };
 }
 
-// A handoff note. Live events carry no `chosen`, so a move from a lane agent
-// (a researcher returning its revision to Budget) is the quiet, fixed kind.
+// A handoff note. A move no agent chose (a researcher returning its revision to
+// Budget, Budget's default to Itinerary, the limit's redirect) is the quiet kind.
 function note({ from, to, reason, request }, quiet) {
   return { from, to, reason: reason ?? "", request: request ?? "", quiet };
 }
@@ -29,7 +35,7 @@ export function applyLane(group, evt) {
     agents[evt.agent] = { status, tool: tool || agents[evt.agent].tool,
                           summary: summary || agents[evt.agent].summary };
   } else if (evt.type === "handoff") {
-    notes = [...notes, note(evt, evt.from in agents)];
+    notes = [...notes, note(evt, evt.chosen === false)];
   } else if (evt.type === "error") {
     for (const [a, lane] of Object.entries(agents)) {
       if (lane.status === "running") agents[a] = { ...lane, status: "error" };
@@ -75,7 +81,7 @@ function travelRows(flight, hotel) {
   }
   if (hotel) {
     rows.push({ label: "Hotel",
-                detail: `${hotel.name}, ${hotel.area} · ${hotel.stars}-star · ${rand(hotel.nightly)} a night × ${hotel.nights} nights` });
+                detail: `${hotel.name}, ${hotel.area} · ${hotel.stars}-star · ${rand(hotel.total)} for ${hotel.nights} night${hotel.nights === 1 ? "" : "s"}` });
   }
   return rows;
 }

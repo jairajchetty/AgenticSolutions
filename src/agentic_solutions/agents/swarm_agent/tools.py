@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field, ValidationError
 from agentic_solutions.common.mcp_client import McpClient
 from agentic_solutions.mcp_servers.travel.store import MAX_FORECAST_DAYS, ORIGINS
 
-MAX_NIGHTS = 14
+MAX_NIGHTS = MAX_FORECAST_DAYS - 1  # a trip of N nights needs a forecast for N + 1 days
 MAX_TRAVELLERS = 8
 SUBMIT = "submit"
 SET_BRIEF = "set_brief"
@@ -86,7 +86,7 @@ class SubmitArgs(BaseModel):
 class BriefArgs(BaseModel):
     origin: str = Field(description="Departure airport: JNB (Johannesburg), DUR (Durban) or LON (London).")
     start_date: str = Field(description="The day the trip starts, YYYY-MM-DD.")
-    nights: int = Field(description="Nights in Cape Town, 1 to 14. A trip from the 14th to the 18th is 4 nights.")
+    nights: int = Field(description=f"Nights in Cape Town, 1 to {MAX_NIGHTS}. A trip from the 14th to the 18th is 4 nights.")
     travellers: int = Field(description="Number of travellers, 1 to 8.")
     budget_zar: int = Field(description="The whole trip's budget, in rand.")
     interests: list[str] = Field(default_factory=list, description="What the travellers enjoy, if they said.")

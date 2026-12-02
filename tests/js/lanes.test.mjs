@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  applyLane, emptyGroup, handoffText, reportSections, turnsFromState,
+  applyLane, emptyGroup, handoffText, reportSections, showsSteps, turnsFromState,
 } from "../../src/agentic_solutions/web/static/lanes.js";
 
 const LANES = ["flight", "hotel", "weather", "activities", "restaurants"];
@@ -37,14 +37,29 @@ test("applyLane does not change the group it was given", () => {
   assert.deepEqual(g.notes, []);
 });
 
-test("applyLane adds a handoff note; a lane agent's return to Budget is quiet", () => {
+test("applyLane adds a handoff note; an unchosen move is quiet, as after a reload", () => {
   let g = emptyGroup(LANES);
-  g = applyLane(g, { type: "handoff", from: "budget", to: "hotel", reason: "R4,000 over", request: "Find under R1,800 a night." });
-  g = applyLane(g, { type: "handoff", from: "hotel", to: "budget", reason: "Revised: Harbour Rest", request: "Recheck the cost." });
+  g = applyLane(g, { type: "handoff", from: "budget", to: "hotel", reason: "R4,000 over", request: "Find under R1,800 a night.", chosen: true });
+  g = applyLane(g, { type: "handoff", from: "hotel", to: "budget", reason: "Revised: Harbour Rest", request: "Recheck the cost.", chosen: false });
+  g = applyLane(g, { type: "handoff", from: "budget", to: "itinerary", reason: "No handoff chosen.", request: "Build the days.", chosen: false });
   assert.deepEqual(g.notes, [
     { from: "budget", to: "hotel", reason: "R4,000 over", request: "Find under R1,800 a night.", quiet: false },
     { from: "hotel", to: "budget", reason: "Revised: Harbour Rest", request: "Recheck the cost.", quiet: true },
+    { from: "budget", to: "itinerary", reason: "No handoff chosen.", request: "Build the days.", quiet: true },
   ]);
+  const live = g.notes.map((n) => n.quiet);
+  const saved = turnsFromState({ turn_starts: [0], handoffs: [
+    { turn: 0, from: "budget", to: "hotel", chosen: true },
+    { turn: 0, from: "hotel", to: "budget", chosen: false },
+    { turn: 0, from: "budget", to: "itinerary", chosen: false },
+  ] })[0].handoffs.map((n) => n.quiet);
+  assert.deepEqual(live, saved);
+});
+
+test("showsSteps hides raw tool chips and tokens only in a pattern with lanes", () => {
+  assert.equal(showsSteps([]), true);
+  assert.equal(showsSteps(undefined), true);
+  assert.equal(showsSteps(LANES), false);
 });
 
 test("applyLane marks every running lane as error on an error event", () => {  // Review Focus 5
@@ -178,12 +193,21 @@ test("reportSections builds the cost rows from costs, not the summary", () => {
   assert.deepEqual(s.notes, ["Pack a rain jacket."]);
   assert.deepEqual(s.travel, [
     { label: "Flight", detail: "SkyNorth · 2027-07-14 to 2027-07-18 · direct · R2,450 pp return" },
-    { label: "Hotel", detail: "Bay Lodge, Waterfront · 4-star · R2,250 a night × 4 nights" },
+    { label: "Hotel", detail: "Bay Lodge, Waterfront · 4-star · R9,000 for 4 nights" },
   ]);
   assert.deepEqual(s.days, [
     { date: "2027-07-14", weather: "Rain, 9–17 °C", morning: "Arrive", afternoon: "Museum, City Bowl", evening: "Dinner, Waterfront" },
     { date: "2027-07-15", weather: "", morning: "Hike", afternoon: "", evening: "" },
   ]);
+});
+
+test("reportSections shows the hotel's billed stay total, weekend uplift included", () => {
+  // Store figures for a winter stay with a weekend: the nightly rate leaves out the uplift.
+  const hotel = { id: "H2", name: "Harbour Rest", area: "Waterfront", stars: 4, nightly: 3740, nights: 4, total: 16456 };
+  assert.equal(reportSections({ ...REPORT, hotel }).travel[1].detail,
+    "Harbour Rest, Waterfront · 4-star · R16,456 for 4 nights");
+  assert.equal(reportSections({ ...REPORT, hotel: { ...hotel, nights: 1, total: 3740 } }).travel[1].detail,
+    "Harbour Rest, Waterfront · 4-star · R3,740 for 1 night");
 });
 
 test("reportSections lists what is unresolved when the handoff limit was reached", () => {

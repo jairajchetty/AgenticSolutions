@@ -195,7 +195,8 @@ def _chosen_handoffs(state: State) -> list[dict]:
 
 def _log_handoff(state: State, sender: str, to: str, reason: str, request: str, chosen: bool) -> list[dict]:
     """Tell the page about a handoff, and return its entry for the `handoffs` log."""
-    get_stream_writer()({"type": "handoff", "from": sender, "to": to, "reason": reason, "request": request})
+    get_stream_writer()({"type": "handoff", "from": sender, "to": to, "reason": reason, "request": request,
+                         "chosen": chosen})
     return [{"turn": turn_of(state), "from": sender, "to": to, "reason": reason, "request": request,
              "chosen": chosen}]
 
@@ -517,6 +518,11 @@ def build_graph(*, travel: McpClient, checkpointer=None, llm_factory: LLMFactory
                 return _handoff(state, "itinerary", itinerary_transfers[handoff["name"]], handoff["args"],
                                 {"work": {"itinerary": visit}})
 
+        if not needs_report:  # a follow-up question: keep the saved plan and say what went wrong
+            answer = AIMessage(f"I couldn't do that: {problem.removeprefix('Error:').strip()} "
+                               "Your plan is unchanged.")
+            return Command(goto="ask", update={"messages": [answer], "active_agent": "itinerary",
+                                               "tasks": tasks, "work": {"itinerary": visit}})
         # Out of rounds: the result is still a report, built from the trip file, with the problem unresolved.
         days = [{"date": d["date"]} for d in (state.get("forecast") or {}).get("chosen") or []]
         return finish(_report(state, "The day plan could not be finished; the team's choices are below.", days,

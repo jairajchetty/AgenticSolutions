@@ -406,7 +406,7 @@ async def test_handoff_events():
     events = [e async for _mode, e in g.astream(Command(resume="Go"), cfg, stream_mode=["custom"])]
     handoffs = [e for e in events if e["type"] == "handoff"]
     assert handoffs[0] == {"type": "handoff", "from": "budget", "to": "hotel", "reason": "Over budget.",
-                           "request": "Cheaper please."}
+                           "request": "Cheaper please.", "chosen": True}
     assert (handoffs[1]["from"], handoffs[1]["to"]) == ("hotel", "budget")
     hotel = [e["status"] for e in events if e["type"] == "lane" and e["agent"] == "hotel"]
     assert hotel == ["running", "done", "running", "done"]
@@ -451,3 +451,40 @@ async def test_followup_brief_change_reruns_fanout():
     assert set(called[2:7]) == set(RESEARCHERS)
     assert values["brief"]["nights"] == 7
     assert values["reports"][-1]["turn"] == 1
+
+
+async def test_followup_out_of_rounds_keeps_the_plan():
+    """A follow-up question whose report is refused every round gets a text answer, not an empty report."""
+    clash = [{"date": RAINY, "morning": OUTDOOR, "afternoon": "", "evening": ""}]
+    model = RecordingModel({"itinerary": [report_call(),
+                                          *[report_call(f"x{i}", days=clash) for i in range(MAX_ROUNDS)]]})
+    g, cfg = await plan(model)
+    await g.ainvoke(Command(resume="Can we do something outdoors on the rainy day?"), cfg)
+    state = await g.aget_state(cfg)
+    assert [r["turn"] for r in state.values["reports"]] == [0]
+    answer = state.values["messages"][-1]
+    assert answer.type == "ai" and "rain is forecast" in answer.content
+    assert "plan is unchanged" in answer.content
+    assert state.values["active_agent"] == "itinerary" and state.next == ("ask",)
+
+
+async def test_handoff_event_says_whether_it_was_chosen():
+    model = RecordingModel({"budget": [transfer("hotel")], "itinerary": [report_call()]})
+    model.replies["intake"] = [call("set_brief", BRIEF)]
+    g, cfg = await start(model)
+    events = [e async for _mode, e in g.astream(Command(resume="Go"), cfg, stream_mode=["custom"])]
+    handoffs = [(e["from"], e["to"], e["chosen"]) for e in events if e["type"] == "handoff"]
+    logged = [(h["from"], h["to"], h["chosen"]) for h in (await g.aget_state(cfg)).values["handoffs"]]
+    assert handoffs == logged == [("budget", "hotel", True), ("hotel", "budget", False),
+                                  ("budget", "itinerary", False)]
+
+
+def test_longest_brief_gets_a_forecast_for_every_day():
+    """The longest stay Intake accepts needs nights + 1 forecast days, which the store can give."""
+    from agentic_solutions.agents.swarm_agent.tools import MAX_NIGHTS, BriefError, default_search, validate_brief
+    longest = validate_brief({**BRIEF, "nights": MAX_NIGHTS})
+    days = STORE.get_forecast(longest["start_date"], longest["nights"] + 1)["days"]
+    assert len(days) == MAX_NIGHTS + 1
+    assert default_search("weather", longest)["days"] == MAX_NIGHTS + 1
+    with pytest.raises(BriefError, match=f"from 1 to {MAX_NIGHTS}"):
+        validate_brief({**BRIEF, "nights": MAX_NIGHTS + 1})

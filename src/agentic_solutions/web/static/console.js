@@ -15,11 +15,15 @@
 //
 // A pattern with `lanes` (the travel swarm) draws its parallel agents as a lane
 // group per message: one card per lane, handoff notes under the cards, then the
-// report card (travel swarm spec §5.5–5.6). Tokens and tool chips from a lane
-// agent are not drawn in the chat: its card already shows the tool. The
+// report card (travel swarm spec §5.5–5.6). In such a pattern no node's tokens
+// or tool chips are drawn in the chat (showsSteps): the lanes, notes and report
+// tell the story, live and after a reload alike, and the state panel keeps the
+// calls. A node's reply still arrives in its `node_finished` update. The
 // grouping and the report's content come from lanes.js.
 import { approvalView, errorNotice, resumeBody, ENDED_TEXT, REASON_MAX } from "./approval.js";
-import { agentName, applyLane, emptyGroup, handoffText, rand, reportSections, turnsFromState } from "./lanes.js";
+import {
+  agentName, applyLane, emptyGroup, handoffText, rand, reportSections, showsSteps, turnsFromState,
+} from "./lanes.js";
 
 const DECIDE_FIRST = "Decide on the order first";
 const OVER_BUDGET = "This total is over the remaining budget; the ERP will refuse it.";
@@ -56,6 +60,7 @@ export function createConsole(el, { mode, samples = [], lanes = [], onSend, onDe
   const newChat = el.querySelector("#console-new");
   const trigger = mode === "trigger";
   const laneSet = new Set(lanes);
+  const steps = showsSteps(lanes);  // tool chips and streamed tokens in the chat
 
   let busy = false;
   let stream = null;   // {node, text: Text} the assistant text being streamed
@@ -603,13 +608,13 @@ export function createConsole(el, { mode, samples = [], lanes = [], onSend, onDe
         group = null;
         break;
       case "token":
-        if (!laneSet.has(evt.node)) streamText(evt.node, evt.text);
+        if (steps) streamText(evt.node, evt.text);
         break;
       case "tool_call":
-        if (!laneSet.has(evt.node)) chip("chip-call", `Tool call: ${evt.name}`, JSON.stringify(evt.args));
+        if (steps) chip("chip-call", `Tool call: ${evt.name}`, JSON.stringify(evt.args));
         break;
       case "tool_result":
-        if (!laneSet.has(evt.node)) chip("chip-result", `Tool result: ${evt.name}`, String(evt.content));
+        if (steps) chip("chip-result", `Tool result: ${evt.name}`, String(evt.content));
         break;
       case "lane":
       case "handoff":
@@ -665,9 +670,9 @@ export function createConsole(el, { mode, samples = [], lanes = [], onSend, onDe
         c.body.textContent = m.content;
         c.box.classList.add("done");
       } else if (m.role === "assistant") {
-        for (const call of m.tool_calls || []) chip("chip-call", `Tool call: ${call.name}`, JSON.stringify(call.args));
+        if (steps) for (const call of m.tool_calls || []) chip("chip-call", `Tool call: ${call.name}`, JSON.stringify(call.args));
         if (m.content) bubble("assistant", m.content, "Agent");
-      } else if (m.role === "tool") chip("chip-result", `Tool result: ${m.name ?? "tool"}`, m.content);
+      } else if (m.role === "tool" && steps) chip("chip-result", `Tool result: ${m.name ?? "tool"}`, m.content);
       for (const turn of turns) if (turn.at === i) restoreTurn(turn);
     });
     for (const turn of turns) if (turn.at >= messages.length) restoreTurn(turn);
