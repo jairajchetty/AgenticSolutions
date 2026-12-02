@@ -229,3 +229,7 @@ def test_studio_starts_when_the_library_cannot_open(monkeypatch, tmp_path):  # r
     with TestClient(create_app(settings, checkpointer=InMemorySaver(), guard=make_guard())) as c:
         assert "rag" in [p["id"] for p in c.get("/api/patterns").json()]
         assert c.get("/api/patterns/guardrail").status_code == 200
+
+
+def test_pattern_detail_has_lanes(client):
+    assert client.get("/api/patterns/qa").json()["lanes"] == []

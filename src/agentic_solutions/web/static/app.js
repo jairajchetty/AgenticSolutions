@@ -440,12 +440,12 @@ function dispatch(b, evt) {
       break;
     case "node_started":
       g.setNodeState(evt.node, "active");
-      b.active = evt.node;
+      b.active.add(evt.node);
       announce(`Running ${evt.node}`);
       break;
     case "node_finished":
       g.setNodeState(evt.node, evt.update && evt.update.refusal ? "error" : "done");
-      if (b.active === evt.node) b.active = null;
+      b.active.delete(evt.node);
       break;
     case "edge":
       g.flashEdge(evt.source, evt.target);
@@ -455,7 +455,8 @@ function dispatch(b, evt) {
       announce(`Paused at ${evt.node}`);
       break;
     case "error":
-      if (b.active) g.setNodeState(b.active, "error");
+      for (const n of b.active) g.setNodeState(n, "error");
+      b.active.clear();
       announce("The run failed");
       break;
     case "run_finished":
@@ -710,7 +711,7 @@ async function openBench(pattern) {
     pattern,
     token: ++benchToken,
     abort: new AbortController(),
-    active: null,
+    active: new Set(),
   };
   bench = b;
   const gen = ++chatGen;

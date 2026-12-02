@@ -1,10 +1,12 @@
 """Turn LangGraph ``astream`` output into the trace events the browser animates (spec §5).
 
-``stream_mode=["tasks", "messages"]`` yields ``(mode, payload)`` tuples:
+``stream_mode=["tasks", "messages", "custom"]`` yields ``(mode, payload)`` tuples:
 
 * ``tasks`` with ``input``  -> a node started
 * ``tasks`` with ``result`` -> a node finished (``interrupts`` lists any pause)
 * ``messages``              -> ``(message, metadata)``; an AI chunk is one LLM token
+* ``custom``                -> a payload a node wrote with ``get_stream_writer()``; one whose
+                               ``type`` is lane, handoff or report passes through, the rest is dropped
 
 The runner never raises: a failure or timeout becomes a safe ``error`` event
 followed by ``run_finished{status: "error"}``. Details go to the server log only,
@@ -16,7 +18,7 @@ import asyncio
 import logging
 import time
 import uuid
-from typing import Any, AsyncIterator, Callable, Literal
+from typing import Any, AsyncIterator, Callable, Collection, Literal
 
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, ToolMessage
 
@@ -28,6 +30,7 @@ log = logging.getLogger(__name__)
 
 RunStatus = Literal["completed", "paused", "error"]  # M3 adds "budget_exhausted"
 _HIDDEN_NODES = {"__start__", "__end__"}
+_CUSTOM_EVENTS = {"lane", "handoff", "report"}  # what a node may add to the trace
 _PROVIDER_MODULES = ("anthropic", "openai")  # matched by name, so neither SDK is imported here
 RUN_FAILED = "The run failed."
 
@@ -96,9 +99,12 @@ async def run_events(
     model: str = "offline",
     label: str | None = None,
     provider: str | None = None,
+    edges: Collection[tuple[str, str]] | None = None,
 ) -> AsyncIterator[dict]:
     """``mode`` is "offline" or "live"; ``model`` is the menu id. ``label`` and
-    ``provider`` (e.g. "Anthropic") name a live model in the safe error copy."""
+    ``provider`` (e.g. "Anthropic") name a live model in the safe error copy. ``edges`` is the
+    topology's (source, target) pairs: with it, a node's incoming edge comes from the
+    latest finished node that has an edge to it, which keeps parallel branches apart."""
     yield {"type": "run_started", "run_id": uuid.uuid4().hex, "thread_id": thread_id, "mode": mode,
            "model": model}
 
@@ -106,11 +112,12 @@ async def run_events(
     started: dict[str, tuple[int, float]] = {}  # task id -> (step, monotonic start)
     step = 0
     last_node: str | None = None
+    finished: list[str] = []  # nodes in the order they finished
     first_node = True
     interrupted = False
     status: RunStatus = "completed"
     deadline = asyncio.get_running_loop().time() + timeout_s
-    stream = graph.astream(graph_input, config, stream_mode=["tasks", "messages"]).__aiter__()
+    stream = graph.astream(graph_input, config, stream_mode=["tasks", "messages", "custom"]).__aiter__()
 
     try:
         while True:
@@ -131,6 +138,10 @@ async def run_events(
                 if text:
                     yield {"type": "token", "node": meta.get("langgraph_node"), "text": text}
                 continue
+            if kind == "custom":
+                if isinstance(payload, dict) and payload.get("type") in _CUSTOM_EVENTS:
+                    yield to_jsonable(payload)
+                continue
             if kind != "tasks" or payload.get("name") in _HIDDEN_NODES:
                 continue
 
@@ -141,7 +152,9 @@ async def run_events(
                 if first_node and not resumed:
                     yield {"type": "edge", "source": "__start__", "target": node, "step": step}
                 elif not first_node:
-                    yield {"type": "edge", "source": last_node, "target": node, "step": step}
+                    source = next((s for s in reversed(finished) if (s, node) in edges), last_node) \
+                        if edges else last_node
+                    yield {"type": "edge", "source": source, "target": node, "step": step}
                 yield {"type": "node_started", "step": step, "node": node, "ts": time.time(),
                        "resumed": resumed and first_node}
                 first_node = False
@@ -160,12 +173,13 @@ async def run_events(
                             if key in usage:
                                 usage[key] += int(val)
                     elif isinstance(msg, ToolMessage):
-                        yield {"type": "tool_result", "name": msg.name,
+                        yield {"type": "tool_result", "node": node, "name": msg.name,
                                "content": to_jsonable(text_of(msg)), "id": msg.tool_call_id}
                 yield {"type": "node_finished", "step": n, "node": node, "ts": time.time(),
                        "duration_ms": int((time.monotonic() - t0) * 1000),
                        "update": to_jsonable(result)}
                 last_node = node
+                finished.append(node)
                 for it in payload.get("interrupts") or []:
                     interrupted = True
                     yield {"type": "interrupt", "node": node, "payload": to_jsonable(it["value"])}

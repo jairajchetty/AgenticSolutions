@@ -63,6 +63,8 @@ class PatternSpec:
     edge_labels: Callable[[float], dict] = lambda limit: {}
     layout: dict | None = None  # fixed node positions and edge bends; None: automatic layout
     overview: bool = False  # the page offers "View the ontology": a drawing of what the ontology holds
+    timeout_s: float = 90.0  # how long one run may take
+    lanes: tuple[str, ...] = ()  # agents shown as parallel lanes in the trace; () for none
 
 
 def _chat_input(text: str) -> Command:
@@ -135,6 +137,8 @@ def _spec(
     edge_labels: Callable[[float], dict] = lambda limit: {},
     layout: dict | None = None,
     overview: bool = False,
+    timeout_s: float = 90.0,
+    lanes: tuple[str, ...] = (),
 ) -> PatternSpec:
     chat = mode == "chat"
     return PatternSpec(
@@ -147,6 +151,8 @@ def _spec(
         edge_labels=edge_labels,
         layout=layout,
         overview=overview,
+        timeout_s=timeout_s,
+        lanes=lanes,
     )
 
 

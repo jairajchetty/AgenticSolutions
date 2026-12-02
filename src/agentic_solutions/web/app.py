@@ -535,6 +535,7 @@ def create_app(settings: Settings | None = None, *, checkpointer=None, guard=Non
             "explanation_md": spec.explanation_path.read_text(encoding="utf-8"),
             "topology": request.app.state.topologies[spec.id],
             "overview": spec.overview,
+            "lanes": list(spec.lanes),
         }
 
     @app.get("/api/patterns/{pattern_id}/overview")
@@ -595,6 +596,7 @@ def create_app(settings: Settings | None = None, *, checkpointer=None, guard=Non
             last = None
             async for event in run_events(graph, spec.start_input(), _config(record.id, record.session_id),
                                           thread_id=record.id, resumed=False,
+                                          timeout_s=spec.timeout_s,
                                           **_model_kwargs(request.app, model_id)):
                 last = event
             if last is None or last.get("status") != "paused":
@@ -649,7 +651,9 @@ def create_app(settings: Settings | None = None, *, checkpointer=None, guard=Non
                 graph, graph_input, config,
                 thread_id=record.id,
                 resumed=chat,  # a chat thread was primed to a pause; a trigger starts fresh
-                output=spec.output, **_model_kwargs(request.app, record.mode))
+                output=spec.output, timeout_s=spec.timeout_s,
+                edges={(e["source"], e["target"]) for e in request.app.state.topologies[spec.id]["edges"]},
+                **_model_kwargs(request.app, record.mode))
             try:
                 async for event in events:
                     if event["type"] == "run_finished":
