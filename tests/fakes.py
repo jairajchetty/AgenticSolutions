@@ -99,3 +99,10 @@ class NoOntology:
 
     async def call(self, tool, args):
         return "Error: the ontology is unavailable."
+
+
+class NoTravel:
+    """A travel client for building graphs only: any call says the travel service is unavailable."""
+
+    async def call(self, tool, args):
+        return "Error: the travel service is unavailable."

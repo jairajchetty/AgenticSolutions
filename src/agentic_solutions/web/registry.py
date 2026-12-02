@@ -20,6 +20,7 @@ from agentic_solutions.agents.qa_agent import graph as qa_graph
 from agentic_solutions.agents.secure_chat_agent import graph as secure_graph
 from agentic_solutions.agents.knowledge_graph_agent import graph as knowledge_graph
 from agentic_solutions.agents.rag_agent import graph as rag_graph
+from agentic_solutions.agents.swarm_agent import graph as swarm_graph
 from agentic_solutions.common.mcp_client import McpClient
 from agentic_solutions.agents.rag_agent.library import LibraryClient
 from agentic_solutions.agents.secure_chat_agent.guard import ThreatGuard
@@ -126,6 +127,12 @@ def _build_rag(c: BuildContext):
     return rag_graph.build_graph(library=c.library, checkpointer=c.checkpointer, llm_factory=c.llm_factory)
 
 
+def _build_swarm(c: BuildContext):
+    if c.travel is None:
+        raise RuntimeError("the swarm demo needs a travel client")
+    return swarm_graph.build_graph(travel=c.travel, checkpointer=c.checkpointer, llm_factory=c.llm_factory)
+
+
 def _spec(
     pattern_id: str,
     title: str,
@@ -197,6 +204,15 @@ PATTERNS: dict[str, PatternSpec] = {
                "What does the outage of the Web Shop cost per hour?"),
               edge_labels=lambda limit: knowledge_graph.EDGE_LABELS, layout=knowledge_graph.LAYOUT,
               overview=True),
+        _spec("swarm", "Swarm: a travel-planning team with no manager",
+              "Eight agents plan a Cape Town trip with no manager: five research at once, then each hands "
+              "the work on to whoever should act next.",
+              "chat", _build_swarm, "swarm_agent",
+              ("Plan a 5-day trip to Cape Town",
+               "Plan a 5-day trip to Cape Town from Johannesburg for 2 people, 14–18 July 2027, budget R30,000",
+               "Plan a 4-day trip to Cape Town from London for 2, 10–13 February 2027, budget R60,000"),
+              edge_labels=lambda limit: swarm_graph.EDGE_LABELS, layout=swarm_graph.LAYOUT,
+              timeout_s=240, lanes=swarm_graph.RESEARCHERS),
     )
 }
 

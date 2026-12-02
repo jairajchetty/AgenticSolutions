@@ -42,8 +42,7 @@ from langgraph.types import Command
 from agentic_solutions.agents.chat_agent.graph import STOP_WORD
 from agentic_solutions.agents.interrupt_chat_agent.graph import ask as ask_for_text
 from agentic_solutions.common.llm import LLMFactory, declined_or, get_llm
-from agentic_solutions.common.mcp_client import McpClient, UnavailableClient
-from agentic_solutions.mcp_servers.travel.server import TRAVEL_UNAVAILABLE
+from agentic_solutions.common.mcp_client import McpClient
 
 from . import prompts
 from .tools import (SEARCHES, SET_BRIEF, SUBMIT, TRANSFER, WRITE_REPORT, BriefError, default_search,
@@ -534,8 +533,3 @@ def build_graph(*, travel: McpClient, checkpointer=None, llm_factory: LLMFactory
     builder.add_edge(START, "ask")
     builder.add_edge("join", "budget")
     return builder.compile(checkpointer=checkpointer)
-
-
-def build_skeleton():
-    """The graph the Guide-only Swarm page draws until the demo is registered (plan Task 6 removes this)."""
-    return build_graph(travel=UnavailableClient(TRAVEL_UNAVAILABLE))

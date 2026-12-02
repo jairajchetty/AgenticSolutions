@@ -9,9 +9,12 @@ pattern's fallback reply.
 
 import json
 import re
+from datetime import date
 
 from langchain_core.messages import AIMessage, BaseMessage
 
+from agentic_solutions.agents.swarm_agent.prompts import TRIP_FILE
+from agentic_solutions.agents.swarm_agent.tools import SET_BRIEF, SUBMIT, TRANSFER, WRITE_REPORT
 from agentic_solutions.web.offline.model import Rule, Script
 
 OFFLINE_NOTE = "(Offline demo: scripted response. Unlock Live mode for real answers.)"
@@ -528,6 +531,291 @@ KNOWLEDGE_GRAPH = Script(
     fallback=lambda _messages: _fallback("I answer questions from the enterprise ontology."),
 )
 
+# ---- Swarm: a travel-planning team ------------------------------------------
+# One rule plays all eight agents. Each call reads the system prompt's `Agent: <name>` line and
+# the trip file, then returns that agent's next step. The tools, the cost total and the rain
+# check are real, so the run shows the handoffs they cause: in winter the first hotel is over
+# budget and the first day plan puts outdoor activities on rainy days.
+
+_MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september",
+           "october", "november", "december")
+_ORIGIN = re.compile(r"\bfrom\s+(johannesburg|durban|london|jnb|dur|lon)\b", re.IGNORECASE)
+_CITY_CODE = {"johannesburg": "JNB", "durban": "DUR", "london": "LON"}
+_TRIP_DATES = re.compile(rf"\b(\d{{1,2}})\s*(?:[–-]|to)\s*(\d{{1,2}})\s+({'|'.join(_MONTHS)})\s+(\d{{4}})\b",
+                         re.IGNORECASE)
+_PEOPLE = re.compile(r"\b(\d+)\s+(?:people|persons|travellers|travelers|adults)\b"
+                     r"|\bfor\s+(\d+)\b(?!\s*-?\s*(?:days?|nights?)\b)", re.IGNORECASE)
+_BUDGET = re.compile(r"\bbudget\b\D{0,15}?(\d[\d,]*)", re.IGNORECASE)
+_STILL_NEED = (("origin", "where you're flying from (Johannesburg, Durban or London)"),
+               ("start_date", "your travel dates (for example 14–18 July 2027)"),
+               ("travellers", "how many people are travelling"),
+               ("budget_zar", "your budget in rand"))
+_CHANGE = re.compile(r"\b(?:swap|change|different|cheaper|instead|another|replace|switch|move)\b", re.IGNORECASE)
+_CHANGE_TO = (("hotel", r"\b(?:hotel|stay|accommodation)\b"), ("flight", r"\b(?:flights?|airline)\b"),
+              ("restaurants", r"\b(?:restaurants?|dinners?|meals?|eat)\b"),
+              ("activities", r"\b(?:activit(?:y|ies)|things to do)\b"))
+_REPORT_NUDGE = "Write the report with write_report first."
+_RAIN_REFUSED = "Error: rain is forecast"
+_COST_CATEGORY = {"Flights:": "flight", "Hotel:": "hotel", "Activity:": "activities", "Meal:": "restaurants"}
+_CHEAPER = {"flight": "a cheaper flight", "hotel": "a cheaper hotel", "activities": "cheaper activities",
+            "restaurants": "cheaper restaurants"}
+
+
+def _trip_details(text: str) -> dict:
+    """The brief details one message gives; a detail it doesn't give is left out, never guessed."""
+    found: dict = {}
+    if m := _ORIGIN.search(text):
+        place = m.group(1).lower()
+        found["origin"] = _CITY_CODE.get(place, place.upper())
+    if m := _TRIP_DATES.search(text):
+        month, year = _MONTHS.index(m.group(3).lower()) + 1, int(m.group(4))
+        try:
+            start, end = date(year, month, int(m.group(1))), date(year, month, int(m.group(2)))
+        except ValueError:
+            start = end = None
+        if start and end and end > start:
+            found["start_date"], found["nights"] = start.isoformat(), (end - start).days
+    if m := _PEOPLE.search(text):
+        found["travellers"] = int(m.group(1) or m.group(2))
+    if m := _BUDGET.search(text):
+        found["budget_zar"] = int(m.group(1).replace(",", ""))
+    return found
+
+
+def _agent_of(messages: list[BaseMessage]) -> str:
+    first = _text_of(messages[0]) if messages and messages[0].type == "system" else ""
+    return first.splitlines()[0].removeprefix("Agent: ").strip() if first.startswith("Agent: ") else "intake"
+
+
+def _trip_file(messages: list[BaseMessage]) -> tuple[dict, list[BaseMessage]]:
+    """(the trip file, the messages after it), or ({}, all messages) when there is none."""
+    for i, m in enumerate(messages):
+        if m.type == "human" and _text_of(m).startswith(TRIP_FILE):
+            return json.loads(_text_of(m).removeprefix(TRIP_FILE)), messages[i + 1:]
+    return {}, messages
+
+
+def _user_texts(messages: list[BaseMessage]) -> list[str]:
+    return [_text_of(m) for m in messages if m.type == "human"
+            and not _text_of(m).startswith(TRIP_FILE) and _text_of(m) != _REPORT_NUDGE]
+
+
+def _chosen(trip: dict, key: str):
+    return (trip.get(key) or {}).get("chosen")
+
+
+def _swarm_intake(messages: list[BaseMessage], trip: dict) -> str | AIMessage:
+    if messages[-1].type == "tool":  # set_brief refused the details
+        problem = _text_of(messages[-1]).removeprefix("Error:").split(". Ask the user")[0].strip()
+        return f"I can't use those details yet: {problem}. Please correct them and I'll plan the trip."
+    details = {k: v for k, v in (trip.get("brief") or {}).items() if k != "end_date"}
+    for text in _user_texts(messages):  # the latest message wins, so a change overrides the brief
+        details.update(_trip_details(text))
+    missing = [label for key, label in _STILL_NEED if key not in details]
+    if missing:
+        listed = ", ".join(missing[:-1]) + (f" and {missing[-1]}" if len(missing) > 1 else missing[-1])
+        return f"To plan your Cape Town trip I still need {listed}."
+    return _call(SET_BRIEF, origin=details["origin"], start_date=details["start_date"], nights=details["nights"],
+                 travellers=details["travellers"], budget_zar=details["budget_zar"],
+                 interests=details.get("interests") or [])
+
+
+def _searches(agent: str, trip: dict) -> list[tuple[str, dict]]:
+    """The researcher's searches for this visit, as (tool, arguments)."""
+    brief, task = trip.get("brief") or {}, trip.get("task")
+    if agent == "flight":
+        return [("search_flights", {"origin": brief["origin"], "depart_date": brief["start_date"],
+                                    "return_date": brief["end_date"], "travellers": brief["travellers"]})]
+    if agent == "hotel":
+        args = {"check_in": brief["start_date"], "check_out": brief["end_date"], "travellers": brief["travellers"]}
+        if task and "beach" in json.dumps(task).lower():
+            args["area"] = "Camps Bay"
+        return [("search_hotels", args)]
+    if agent == "weather":
+        return [("get_forecast", {"start_date": brief["start_date"], "days": brief["nights"] + 1})]
+    if agent == "activities":
+        forecast = _chosen(trip, "forecast")
+        if task and forecast:  # a revision: one search per day, indoor on the rainy ones
+            return [("search_activities", {"indoor": day["rainy"], "date": day["date"]}) for day in forecast]
+        return [("search_activities", {})]
+    return [("search_restaurants", {"price_level": 1 if task else 2})]
+
+
+def _pick(agent: str, trip: dict, results: list[list[dict]]) -> tuple[list[dict], str]:
+    """The researcher's choice from its search results, and its one line for the team."""
+    task, days = trip.get("task"), (trip.get("brief") or {}).get("nights", 0) + 1
+    records = [r for found in results for r in found]
+    if agent == "flight":
+        best = min(records, key=lambda f: f["fare_pp"])
+        return [best], f"{best['airline']}, R{best['fare_pp']:,} pp return"
+    if agent == "hotel":
+        # The first choice is the highest rated; a revision takes the cheapest that meets the request.
+        best = min(records, key=lambda h: h["total"]) if task else max(records, key=lambda h: h["stars"])
+        return [best], f"{best['name']}, {best['area']}, {best['stars']} stars, R{best['total']:,} for the stay"
+    if agent == "weather":
+        rainy = sum(1 for d in records if d["rainy"])
+        return [], f"{rainy} of {len(records)} days rainy"
+    if agent == "activities" and task and len(results) > 1:
+        picked: list[dict] = []
+        for found in results:  # one search per day: the first open option not already planned
+            choice = next((a for a in found if not a["closed"] and a not in picked), None)
+            picked += [choice] if choice else []
+    elif agent == "activities":  # before the forecast is in: outdoor and indoor, alternating
+        outdoor, indoor = [a for a in records if not a["indoor"]], [a for a in records if a["indoor"]]
+        picked = [a for pair in zip(outdoor, indoor) for a in pair][:days]
+    else:
+        picked = records[:days]
+    return picked, ", ".join(r["name"] for r in picked)
+
+
+def _swarm_research(agent: str, messages: list[BaseMessage], trip: dict) -> str | AIMessage:
+    _, visit = _trip_file(messages)
+    tools = [m for m in visit if m.type == "tool"]
+    if any(m.name == SUBMIT for m in tools):  # the choice was refused: the node keeps the first option
+        return "Done."
+    if not tools:
+        return AIMessage("", tool_calls=[{"name": name, "args": args, "id": "scripted"}
+                                         for name, args in _searches(agent, trip)])
+    results = []
+    for m in tools:
+        try:
+            found = json.loads(_text_of(m))
+        except ValueError:
+            return "Done."  # the search failed: the node reports it
+        results.append(next((v for v in found.values() if isinstance(v, list)), []) if isinstance(found, dict) else [])
+    picked, summary = _pick(agent, trip, results) if any(results) else ([], "")
+    if not picked and agent != "weather":
+        return "Done."
+    return _call(SUBMIT, option_ids=[r["id"] for r in picked], summary=summary)
+
+
+def _transfer(peer: str, reason: str, request: str) -> AIMessage:
+    return _call(f"{TRANSFER}{peer}", reason=reason, request=request)
+
+
+def _swarm_budget(trip: dict) -> AIMessage:
+    costs = trip.get("costs")
+    if not costs:
+        return _transfer("itinerary", "Nothing could be costed.", "Build the days from what the team found.")
+    if costs["within_budget"]:
+        return _transfer("itinerary", f"Within budget: R{costs['total']:,} of R{costs['budget']:,}",
+                         "Build the days and write the report.")
+    over = f"R{-costs['difference']:,}"
+    asked = {h["to"] for h in trip.get("handoffs") or [] if h["from"] == "budget"}
+    biggest: dict[str, int] = {}
+    for line in costs["lines"]:
+        category = next((c for prefix, c in _COST_CATEGORY.items() if line["label"].startswith(prefix)), None)
+        if category:
+            biggest[category] = max(biggest.get(category, 0), line["subtotal"])
+    for category in sorted(biggest, key=biggest.get, reverse=True):
+        if category not in asked:
+            return _transfer(category, f"{over} over budget", f"Find {_CHEAPER[category]} to save {over}.")
+    return _transfer("itinerary", f"Still {over} over budget; every cut was tried",
+                     "Write the report and list the cost as unresolved.")
+
+
+def _place_activities(trip: dict, rain_safe: bool) -> list[dict | None]:
+    """One activity per day: in the order chosen, or (rain_safe) indoor ones on the rainy days."""
+    forecast, activities = _chosen(trip, "forecast") or [], list(_chosen(trip, "activities") or [])
+    if not rain_safe:
+        return activities[:len(forecast)]
+    placed = []
+    for day in forecast:
+        fits = [a for a in activities if a["indoor"] or not day["rainy"]]
+        same = [a for a in fits if a["indoor"] == day["rainy"]]
+        choice = (same or fits or [None])[0]
+        placed.append(choice)
+        if choice:
+            activities.remove(choice)
+    return placed
+
+
+def _swarm_report(trip: dict, rain_safe: bool) -> AIMessage:
+    brief, forecast = trip.get("brief") or {}, _chosen(trip, "forecast") or []
+    hotel, flight = _chosen(trip, "hotel") or {}, _chosen(trip, "flights") or {}
+    meals, costs = _chosen(trip, "restaurants") or [], trip.get("costs")
+    stay = f"{hotel['name']} ({hotel['area']})" if hotel else "the hotel"
+    placed = _place_activities(trip, rain_safe)
+    days = []
+    for i, day in enumerate(forecast):
+        act = placed[i] if i < len(placed) else None
+        activity = f"{act['name']} ({act['area']})" if act else "Free time near the hotel"
+        meal = meals[i % len(meals)] if meals else None
+        evening = f"Dinner at {meal['name']} ({meal['area']})" if meal else "Dinner near the hotel"
+        if i == 0:
+            morning, afternoon = f"Arrive with {flight.get('airline', 'your flight')}; check in at {stay}", activity
+        else:
+            morning, afternoon = activity, f"Lunch and free time in {act['area'] if act else hotel.get('area', 'town')}"
+        if i == len(forecast) - 1 and i > 0:
+            evening += f", then fly home with {flight.get('airline', 'your flight')}"
+        days.append({"date": day["date"], "morning": morning, "afternoon": afternoon, "evening": evening})
+    rainy = sum(1 for d in forecast if d["rainy"])
+    notes = ([f"Rain is forecast on {rainy} of {len(forecast)} days; those days are planned indoors."]
+             if rainy else []) + [OFFLINE_NOTE]
+    unresolved = ([f"R{-costs['difference']:,} over budget; not resolved"]
+                  if costs and not costs["within_budget"] else [])
+    summary = (f"{brief.get('nights')} nights in Cape Town for {brief.get('travellers')}, "
+               f"staying at {stay}.")
+    return _call(WRITE_REPORT, summary=summary, days=days, notes=notes, unresolved=unresolved)
+
+
+def _swarm_answer(trip: dict) -> str:
+    report, costs = trip.get("latest_report") or {}, trip.get("costs")
+    if not report:
+        return _fallback("There is no plan yet to answer from.")
+    money = ""
+    if costs:
+        left = (f"R{costs['difference']:,} to spare" if costs["within_budget"]
+                else f"R{-costs['difference']:,} over")
+        money = f" It costs R{costs['total']:,} against your budget of R{costs['budget']:,}: {left}."
+    return (f"{report['summary']}{money} Ask for a change, such as a different hotel, and the team "
+            f"will rework the plan. {OFFLINE_NOTE}")
+
+
+def _swarm_itinerary(messages: list[BaseMessage], trip: dict) -> str | AIMessage:
+    _, visit = _trip_file(messages)
+    tool_texts = [_text_of(m) for m in visit if m.type == "tool"]
+    handoffs = trip.get("handoffs") or []
+    rain_asked = any(h["from"] == "itinerary" and h["to"] == "activities" for h in handoffs)
+    forced = bool((trip.get("task") or {}).get("forced")) or any("handoff limit" in t for t in tool_texts)
+    if tool_texts and tool_texts[-1].startswith(_RAIN_REFUSED):
+        if not forced and not rain_asked:
+            rainy = [d["date"] for d in _chosen(trip, "forecast") or [] if d["rainy"]]
+            return _transfer("activities", "Rain is forecast where outdoor activities are planned",
+                             f"Find an indoor activity for each rainy day ({', '.join(rainy)}) and keep "
+                             "outdoor ones for the dry days.")
+        return _swarm_report(trip, rain_safe=True)
+    needs_report = (forced or (handoffs and handoffs[-1]["to"] == "itinerary")
+                    or any(_text_of(m) == _REPORT_NUDGE for m in visit))
+    if needs_report:
+        return _swarm_report(trip, rain_safe=rain_asked or forced)
+    texts = _user_texts(messages)
+    text = texts[-1] if texts else ""
+    if _trip_details(text):
+        return _transfer("intake", "The user changed the trip itself", text)
+    if _CHANGE.search(text):
+        for peer, pattern in _CHANGE_TO:
+            if re.search(pattern, text, re.IGNORECASE):
+                return _transfer(peer, f"The user asked for a change to the {peer}", text)
+    return _swarm_answer(trip)
+
+
+def _swarm_step(messages: list[BaseMessage]) -> str | AIMessage:
+    agent, (trip, _) = _agent_of(messages), _trip_file(messages)
+    if agent == "intake":
+        return _swarm_intake(messages, trip)
+    if agent == "budget":
+        return _swarm_budget(trip)
+    if agent == "itinerary":
+        return _swarm_itinerary(messages, trip)
+    return _swarm_research(agent, messages, trip)
+
+
+SWARM = Script(
+    rules=(Rule(match=lambda _text: True, reply=_swarm_step, kind="tools"),),
+    fallback=lambda _messages: _fallback("I plan Cape Town trips with a team of agents."),
+)
+
 SCRIPTS: dict[str, Script] = {
     "qa": QA,
     "chat_loop": CHAT_LOOP,
@@ -535,4 +823,5 @@ SCRIPTS: dict[str, Script] = {
     "approval": APPROVAL,
     "rag": RAG,
     "knowledge_graph": KNOWLEDGE_GRAPH,
+    "swarm": SWARM,
 }

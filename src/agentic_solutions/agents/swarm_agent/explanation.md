@@ -43,12 +43,14 @@ Flow:
 ## How this Studio implements it
 
 ### Mapping
-This demo is a Guide-only skeleton: the nodes are placeholders that return `{}`, but the wiring is real and the diagram is drawn from it.
-
-- **Entry agent** → `triage`: would answer simple questions or hand off. Its router goes to `billing`, `technical` or `__end__`.
-- **Specialist peers** → `billing`, which would handle invoices and refunds, and `technical`, which would handle faults and setup. Each can hand off to the other or finish.
+- **User turn** → `ask`: waits for your message and sends it to the active agent.
+- **Entry agent** → `intake`: turns the request into a trip brief, and asks for any missing detail rather than guessing.
+- **Specialist peers, researching at once** → `flight`, `hotel`, `weather`, `activities` and `restaurants`: each searches the travel MCP server and records one choice.
+- **Barrier** → `join`: waits until all five researchers have finished.
+- **Specialist peer that checks cost** → `budget`: totals the trip with the cost tool, then hands off to a researcher to cut cost, or to Itinerary.
+- **Specialist peer that plans the days** → `itinerary`: writes the report, answers follow-ups, or hands a change to a peer.
 - **Active-agent record** → the `active_agent` state key.
-- All three routers are fixed to `__end__`, so the handoffs are drawn but never run.
+- **Handoff limit** → at most 6 chosen handoffs per message; after that, Itinerary must write the report.
 
 ### Framework concepts
 - **Command**: a live node would return `langgraph.types.Command` with `goto` set to a peer's name, plus a state update, to hand off in one step.

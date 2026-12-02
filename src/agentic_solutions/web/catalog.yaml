@@ -90,6 +90,7 @@ categories:
         name: Swarm
         description: Peers hand work to each other directly
         aliases: [handoffs, peer-to-peer, network]
+        demo: swarm
         folder: swarm_agent
         builds_on: [cognitive/react, execution/tool-use, memory/session]
 

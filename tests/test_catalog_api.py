@@ -13,7 +13,7 @@ from agentic_solutions.web.registry import PATTERNS
 from fakes import make_guard
 
 LIVE_ROUTES = {"collaboration/single-agent", "memory/session", "memory/rag", "memory/knowledge-graph",
-               "governance/guardrails", "governance/approval"}
+               "governance/guardrails", "governance/approval", "collaboration/swarm"}
 
 
 def _settings() -> Settings:
@@ -31,7 +31,7 @@ def test_catalog_listing_shape_and_order(client):
     assert set(rows[0]) == {"id", "name", "description", "aliases", "status", "route", "target", "composite", "builds_on"}
     statuses = {p["route"]: p["status"] for p in rows}
     assert {r for r, s in statuses.items() if s == "live"} == LIVE_ROUTES
-    assert sum(s == "guide" for s in statuses.values()) == 15
+    assert sum(s == "guide" for s in statuses.values()) == 14
     assert statuses["execution/tool-use"] == "guide"
     tool_use = next(p for p in rows if p["route"] == "execution/tool-use")
     assert tool_use["target"] == "cognitive/react"
