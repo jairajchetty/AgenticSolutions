@@ -10,6 +10,7 @@ from agentic_solutions.common.mcp_client import InProcessMcpClient
 from agentic_solutions.mcp_servers.travel.server import TRAVEL_UNAVAILABLE, build_server
 from agentic_solutions.mcp_servers.travel.store import ACTIVITIES, TravelStore
 from agentic_solutions.web.registry import PATTERNS, BuildContext, offline_factory
+from agentic_solutions.web.offline.scripts import _trip_details
 from fakes import make_guard
 
 pytestmark = pytest.mark.anyio
@@ -107,3 +108,101 @@ async def test_followup_question_is_answered_in_text(swarm):
     values = await t.send("How much does the trip cost?")
     assert len(values["reports"]) == 1 and chosen_handoffs(values, turn=1) == []
     assert values["messages"][-1].type == "ai" and "R" in values["messages"][-1].content
+
+
+# ---- Offline Intake reads natural answers (final review I-2) ----------------------------------
+
+TRIP = {"origin": "JNB", "start_date": "2027-07-14", "nights": 4, "travellers": 2, "budget_zar": 30000}
+
+
+def brief_of(values):
+    return {k: values["brief"][k] for k in TRIP}
+
+
+def question_of(values):
+    assert values["messages"][-1].type == "ai" and not values.get("reports")
+    return values["messages"][-1].content
+
+
+@pytest.mark.parametrize("text", [
+    "budget R30,000", "R30,000", "R30 000", "R30000", "R30k", "r 30k", "30,000 rand", "30 000 ZAR",
+    "My budget is R30 000", "R30,000 budget", "about 30k", "a budget of 30 000", "budget: 30000",
+    "30,000 budget, 14–18 July 2027", "14–18 July 2027 budget 30 000",
+])
+def test_budget_amounts_are_read_in_full(text):
+    assert _trip_details(text)["budget_zar"] == 30000
+
+
+@pytest.mark.parametrize("text", ["Johannesburg", "Joburg", "JNB", "jhb", "We fly from Joburg"])
+def test_a_city_name_alone_is_the_origin(text):
+    assert _trip_details(text, missing=("origin",))["origin"] == "JNB"
+
+
+@pytest.mark.parametrize("text", ["2", "2 people", "two of us", "Two.", "for two", "2 adults"])
+def test_a_short_answer_is_the_number_of_travellers(text):
+    assert _trip_details(text, missing=("travellers",))["travellers"] == 2
+
+
+def test_a_lone_number_is_not_guessed_when_it_could_mean_two_details():
+    assert _trip_details("2", missing=("travellers", "budget_zar")) == {}
+
+
+def test_dates_and_numbers_are_not_read_as_a_budget():
+    assert "budget_zar" not in _trip_details("14–18 July 2027 for 2 people")
+    assert _trip_details("for 14–18 July 2027") == {"start_date": "2027-07-14", "nights": 4}
+    assert "travellers" not in _trip_details("for two weeks")
+    for price in ("a hotel under R1,800 a night", "dinners under R400 per person", "R2k pp"):
+        assert "budget_zar" not in _trip_details(price), price
+
+
+async def test_sample_1_then_a_full_natural_answer_plans(swarm):
+    t = await swarm("natural")
+    await t.send(ASK_SAMPLE)
+    values = await t.send("Johannesburg, 2 people, 14–18 July 2027, R30,000")
+    assert brief_of(values) == TRIP and values["reports"][-1]["report"]["days"]
+
+
+async def test_spaced_thousands_budget_is_read_in_full(swarm):
+    values = await (await swarm("spaced")).send(
+        "Plan a trip to Cape Town from Johannesburg for 2 people, 14–18 July 2027. My budget is R30 000")
+    assert brief_of(values) == TRIP
+
+
+async def test_missing_budget_then_the_amount_alone_plans(swarm):
+    t = await swarm("budget-later")
+    await t.send(ASK_SAMPLE)
+    question = question_of(await t.send("From Johannesburg, 2 people, 14-18 July 2027"))
+    assert question == "To plan your Cape Town trip I still need your budget in rand."
+    values = await t.send("R30,000")
+    assert brief_of(values) == TRIP and values["reports"]
+
+
+async def test_answers_in_pieces_are_combined(swarm):
+    t = await swarm("pieces")
+    await t.send(ASK_SAMPLE)
+    question = question_of(await t.send("Joburg"))
+    assert "flying from" not in question and "dates" in question and "budget" in question
+    question = question_of(await t.send("14–18 July 2027"))
+    assert question == ("To plan your Cape Town trip I still need how many people are travelling "
+                        "and your budget in rand.")
+    question = question_of(await t.send("two of us"))
+    assert question == "To plan your Cape Town trip I still need your budget in rand."
+    values = await t.send("R30k")
+    assert brief_of(values) == TRIP and values["reports"]
+
+
+async def test_a_nightly_price_in_a_followup_is_a_hotel_change_not_a_new_budget(swarm):
+    t = await swarm("nightly")
+    await t.send(WINTER)
+    values = await t.send("Swap the hotel for something under R3,000 a night")
+    assert chosen_handoffs(values, turn=1)[0] == ("itinerary", "hotel")
+    assert values["brief"]["budget_zar"] == 30000
+
+
+async def test_an_ambiguous_number_is_asked_about_not_guessed(swarm):
+    t = await swarm("ambiguous")
+    await t.send(ASK_SAMPLE)
+    await t.send("From Durban, 14–18 July 2027")
+    values = await t.send("2")
+    assert "how many people" in question_of(values) and "budget" in question_of(values)
+    assert not values.get("brief")

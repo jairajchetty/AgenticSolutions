@@ -540,13 +540,31 @@ KNOWLEDGE_GRAPH = Script(
 
 _MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september",
            "october", "november", "december")
-_ORIGIN = re.compile(r"\bfrom\s+(johannesburg|durban|london|jnb|dur|lon)\b", re.IGNORECASE)
-_CITY_CODE = {"johannesburg": "JNB", "durban": "DUR", "london": "LON"}
+_CITY_CODE = {"johannesburg": "JNB", "joburg": "JNB", "jo'burg": "JNB", "jozi": "JNB", "jhb": "JNB", "jnb": "JNB",
+              "durban": "DUR", "dur": "DUR", "london": "LON", "lon": "LON"}
+_CITY = "|".join(sorted(_CITY_CODE, key=len, reverse=True))
+_ORIGIN = re.compile(rf"\bfrom\s+({_CITY})\b", re.IGNORECASE)
+_ANY_CITY = re.compile(rf"\b({_CITY})\b", re.IGNORECASE)
 _TRIP_DATES = re.compile(rf"\b(\d{{1,2}})\s*(?:[–-]|to)\s*(\d{{1,2}})\s+({'|'.join(_MONTHS)})\s+(\d{{4}})\b",
                          re.IGNORECASE)
-_PEOPLE = re.compile(r"\b(\d+)\s+(?:people|persons|travellers|travelers|adults)\b"
-                     r"|\bfor\s+(\d+)\b(?!\s*-?\s*(?:days?|nights?)\b)", re.IGNORECASE)
-_BUDGET = re.compile(r"\bbudget\b\D{0,15}?(\d[\d,]*)", re.IGNORECASE)
+_WORD_NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8}
+_COUNT = rf"(\d+|{'|'.join(_WORD_NUMBERS)})"
+_PEOPLE = re.compile(rf"\b{_COUNT}\s+(?:people|persons|travellers|travelers|adults|guests|of us)\b"
+                     rf"|\b(?:for|party of|family of|group of)\s+{_COUNT}\b"
+                     rf"(?!\s*(?:[–-]|to\s+\d|(?:days?|nights?|weeks?|{'|'.join(_MONTHS)})\b))",
+                     re.IGNORECASE)
+_LONE_COUNT = re.compile(rf"\s*{_COUNT}\s*[.!]?\s*", re.IGNORECASE)
+# An amount: 30000, 30,000 or 30 000 (South African spacing), or 30k. A price a night or per person
+# ("under R1,800 a night") is not the trip's budget, and an amount is read whole, never in part.
+_NOT_TOTAL = r"(?!\d|[ ,]\d{3}\b|\.\d|\s?k\b)(?!\s*(?:(?:a|per|/)\s*(?:night|person|head|day)|pp\b|each\b))"
+_AMOUNT = rf"(\d{{1,3}}(?:[ ,]\d{{3}})+|\d+(?:\.\d+)?)(\s?k\b)?{_NOT_TOTAL}"
+_BUDGET_WORDS = r"(?:is|of|would be|will be|around|about|roughly|up to|max(?:imum)?|approx(?:imately)?)"
+_BUDGET = (re.compile(rf"\bR\s?{_AMOUNT}", re.IGNORECASE),                                    # R30 000, R30k
+           re.compile(rf"\b{_AMOUNT}\s*(?:rand|zar)\b", re.IGNORECASE),                     # 30,000 rand
+           re.compile(rf"\bbudget\b[\s:=]*(?:{_BUDGET_WORDS}\s+)*{_AMOUNT}", re.IGNORECASE),  # budget of 30 000
+           re.compile(rf"\b{_AMOUNT}\s+budget\b", re.IGNORECASE),                           # 30 000 budget
+           re.compile(rf"\b(\d+(?:\.\d+)?)(\s?k)\b{_NOT_TOTAL}", re.IGNORECASE))                 # about 30k
+_LONE_AMOUNT = re.compile(rf"\s*{_AMOUNT}\s*[.!]?\s*", re.IGNORECASE)
 _STILL_NEED = (("origin", "where you're flying from (Johannesburg, Durban or London)"),
                ("start_date", "your travel dates (for example 14–18 July 2027)"),
                ("travellers", "how many people are travelling"),
@@ -570,12 +588,25 @@ def _hotel_area(text: str) -> str | None:
     return named or ("Camps Bay" if "beach" in lowered else None)
 
 
-def _trip_details(text: str) -> dict:
-    """The brief details one message gives; a detail it doesn't give is left out, never guessed."""
+def _count(word: str) -> int:
+    return int(word) if word.isdigit() else _WORD_NUMBERS[word.lower()]
+
+
+def _amount(digits: str, k: str | None) -> int:
+    value = float(re.sub(r"[ ,]", "", digits))
+    return round(value * 1000 if k else value)
+
+
+def _trip_details(text: str, missing: tuple[str, ...] | list[str] = ()) -> dict:
+    """The brief details one message gives; a detail it doesn't give is left out, never guessed.
+
+    `missing` is what Intake is still asking for. A short answer to that question counts: a city
+    name alone is the origin, and a lone number answers the one count still missing (travellers or
+    budget). A lone number that could answer either is left out, so Intake asks again.
+    """
     found: dict = {}
-    if m := _ORIGIN.search(text):
-        place = m.group(1).lower()
-        found["origin"] = _CITY_CODE.get(place, place.upper())
+    if (m := _ORIGIN.search(text)) or ("origin" in missing and (m := _ANY_CITY.search(text))):
+        found["origin"] = _CITY_CODE[m.group(1).lower()]
     if m := _TRIP_DATES.search(text):
         month, year = _MONTHS.index(m.group(3).lower()) + 1, int(m.group(4))
         try:
@@ -585,9 +616,14 @@ def _trip_details(text: str) -> dict:
         if start and end and end > start:
             found["start_date"], found["nights"] = start.isoformat(), (end - start).days
     if m := _PEOPLE.search(text):
-        found["travellers"] = int(m.group(1) or m.group(2))
-    if m := _BUDGET.search(text):
-        found["budget_zar"] = int(m.group(1).replace(",", ""))
+        found["travellers"] = _count(m.group(1) or m.group(2))
+    if m := next((m for pattern in _BUDGET if (m := pattern.search(text))), None):
+        found["budget_zar"] = _amount(m.group(1), m.group(2))
+    asked = [key for key in ("travellers", "budget_zar") if key in missing]
+    if asked == ["travellers"] and "travellers" not in found and (m := _LONE_COUNT.fullmatch(text)):
+        found["travellers"] = _count(m.group(1))
+    elif asked == ["budget_zar"] and "budget_zar" not in found and (m := _LONE_AMOUNT.fullmatch(text)):
+        found["budget_zar"] = _amount(m.group(1), m.group(2))
     return found
 
 
@@ -619,7 +655,8 @@ def _swarm_intake(messages: list[BaseMessage], trip: dict) -> str | AIMessage:
         return f"I can't use those details yet: {problem}. Please correct them and I'll plan the trip."
     details = {k: v for k, v in (trip.get("brief") or {}).items() if k != "end_date"}
     for text in _user_texts(messages):  # the latest message wins, so a change overrides the brief
-        details.update(_trip_details(text))
+        missing = tuple(key for key, _label in _STILL_NEED if key not in details)  # what Intake asked for
+        details.update(_trip_details(text, missing))
     missing = [label for key, label in _STILL_NEED if key not in details]
     if missing:
         listed = ", ".join(missing[:-1]) + (f" and {missing[-1]}" if len(missing) > 1 else missing[-1])
