@@ -260,3 +260,37 @@ async def test_existing_sequences_unchanged():
 def _qa_topology(graph):
     from agentic_solutions.web.registry import pattern_topology
     return pattern_topology(PATTERNS["qa"], graph, 0)
+
+
+def _two_branch_graph():
+    """START -> a; a fans out to b and c; b -> d; c -> e; d and e -> f. d and e start in the same step,
+    after both b and c have finished, so "the last node to finish" is the wrong source for one of them."""
+    g = StateGraph(_S)
+    g.add_node("a", lambda _s: Command(goto=["b", "c"]), destinations=("b", "c"))
+    for name in "bcdef":
+        g.add_node(name, lambda _s: {})
+    g.add_edge(START, "a")
+    g.add_edge("b", "d")
+    g.add_edge("c", "e")
+    g.add_edge("d", "f")
+    g.add_edge("e", "f")
+    g.add_edge("f", END)
+    return g.compile()
+
+
+async def _two_branch_edges(edges):
+    graph = _two_branch_graph()
+    ev = [e async for e in run_events(graph, {"messages": []}, {}, thread_id="u", mode="offline",
+                                      resumed=False, edges=edges)]
+    return [(e["source"], e["target"]) for e in ev if e["type"] == "edge"]
+
+
+@pytest.mark.anyio
+async def test_parallel_branches_draw_only_topology_edges():
+    from agentic_solutions.web.topology import graph_topology
+
+    topology = {(e["source"], e["target"]) for e in graph_topology(_two_branch_graph())["edges"]}
+    pairs = await _two_branch_edges(topology)
+    assert set(pairs) <= topology, set(pairs) - topology  # never ("c", "d") or ("b", "e")
+    assert {("b", "d"), ("c", "e")} <= set(pairs)
+    assert [s for s, t in pairs if t == "f"] in (["d"], ["e"])

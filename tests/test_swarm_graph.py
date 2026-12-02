@@ -198,9 +198,12 @@ async def test_researcher_work_stays_out_of_messages():
     assert values["flights"]["options"] == options
 
 
-async def test_runner_edges_keep_parallel_branches_apart():
+async def test_runner_edges_smoke():
+    """A smoke test of the swarm's edge events through the runner. Each researcher is one step, so this
+    cannot tell the runner's topology-based source from its last-node fallback; test_runner's
+    test_parallel_branches_draw_only_topology_edges covers that."""
     flight_args = {"origin": "JNB", "depart_date": "2027-07-14", "return_date": "2027-07-18", "travellers": 2}
-    model = RecordingModel({  # Flight takes an extra tool round, so the branches finish unevenly
+    model = RecordingModel({  # Flight takes extra tool rounds inside its one step
         "intake": [call("set_brief", BRIEF)],
         "flight": [call("search_flights", flight_args, "f1"), call("search_flights", flight_args, "f2"),
                    call("submit", {"option_ids": ["nope"], "summary": "x"}, "f3")],
