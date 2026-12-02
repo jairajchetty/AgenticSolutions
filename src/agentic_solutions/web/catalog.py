@@ -13,6 +13,7 @@ is stored: composite comes from ``builds_on``, status from the web registry.
 ``cognitive/react`` (its ``crosslist_of``), including its status.
 """
 
+import re
 from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,11 +22,19 @@ from typing import Literal
 import yaml
 
 CATALOG_PATH = Path(__file__).with_name("catalog.yaml")
+DIAGRAMS_DIR = Path(__file__).with_name("static") / "diagrams"
+
+# `[diagram N]` alone as a paragraph of `use_case` places diagram N (from 1) of
+# `use_case_diagrams` there. Matched against a stripped paragraph; a tag inside
+# a sentence stays as text.
+DIAGRAM_TAG = re.compile(r"^\[\s*diagram\s+(\d+)\s*\]$", re.IGNORECASE)
+_DIAGRAM_NAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*\.svg")
 
 
 TOP_KEYS = {"categories"}
 CATEGORY_KEYS = {"id", "name", "description", "patterns"}
-PATTERN_KEYS = {"id", "name", "description", "aliases", "demo", "folder", "crosslist_of", "builds_on", "use_case"}
+PATTERN_KEYS = {"id", "name", "description", "aliases", "demo", "folder", "crosslist_of", "builds_on", "use_case",
+                "use_case_diagrams"}
 
 
 class CatalogError(ValueError):
@@ -44,6 +53,7 @@ class CatalogPattern:
     folder: str | None  # agent folder holding explanation.md (+ skeleton); None for cross-lists
     builds_on: tuple[str, ...] = ()  # routes of the patterns this one is built from
     use_case: str | None = None  # the owner's description of the use case the demo implements
+    use_case_diagrams: tuple[str, ...] = ()  # SVG files in static/diagrams/, placed by `[diagram N]`
 
     @property
     def route(self) -> str:
@@ -62,7 +72,7 @@ class Category:
     patterns: tuple[CatalogPattern, ...]
 
 
-def load_catalog(path: Path) -> tuple[Category, ...]:
+def load_catalog(path: Path, diagrams_dir: Path = DIAGRAMS_DIR) -> tuple[Category, ...]:
     """Read and check a catalog file. Raises CatalogError naming the file and entry."""
 
     def fail(where: str, problem: str):
@@ -93,6 +103,20 @@ def load_catalog(path: Path) -> tuple[Category, ...]:
         if unknown:
             fail(where, f"unknown key(s) {', '.join(unknown)}; allowed: {', '.join(sorted(allowed))}")
 
+    def check_diagrams(pat: CatalogPattern, where: str):
+        if pat.use_case_diagrams and pat.use_case is None:
+            fail(where, "`use_case_diagrams` needs a `use_case` to place them in")
+        for name in pat.use_case_diagrams:
+            if not _DIAGRAM_NAME.fullmatch(name):
+                fail(where, f"`use_case_diagrams` entry {name!r} must be a plain .svg file name")
+            if not (diagrams_dir / name).is_file():
+                fail(where, f"diagram {name!r} is not in {diagrams_dir.name}/")
+        for paragraph in re.split(r"\n\s*\n", pat.use_case or ""):
+            tag = DIAGRAM_TAG.match(paragraph.strip())
+            if tag and not 1 <= int(tag.group(1)) <= len(pat.use_case_diagrams):
+                fail(where, f"`use_case` places diagram {int(tag.group(1))}, but `use_case_diagrams` "
+                            f"lists {len(pat.use_case_diagrams)}")
+
     if not isinstance(data, dict) or not isinstance(data.get("categories"), list) or not data["categories"]:
         fail("top level", "expected a non-empty `categories` list")
     known(data, TOP_KEYS, "top level")
@@ -120,7 +144,9 @@ def load_catalog(path: Path) -> tuple[Category, ...]:
                 aliases=strings(rp, "aliases", where), demo=text(rp, "demo", where, required=False),
                 crosslist_of=text(rp, "crosslist_of", where, required=False),
                 folder=text(rp, "folder", where, required=False), builds_on=strings(rp, "builds_on", where),
-                use_case=text(rp, "use_case", where, required=False)))
+                use_case=text(rp, "use_case", where, required=False),
+                use_case_diagrams=strings(rp, "use_case_diagrams", where)))
+            check_diagrams(patterns[-1], where)
         categories.append(Category(cid, text(raw, "name", cid), text(raw, "description", cid), tuple(patterns)))
 
     by_route: dict[str, CatalogPattern] = {}

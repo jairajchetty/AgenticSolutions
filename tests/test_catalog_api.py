@@ -157,3 +157,10 @@ def test_broken_skeleton_fails_startup_naming_the_folder(monkeypatch):
     with pytest.raises(RuntimeError, match="audit_agent"):
         with TestClient(app):
             pass
+
+
+def test_page_carries_use_case_diagrams(client):
+    from agentic_solutions.web import catalog
+
+    page = client.get("/api/catalog/memory/knowledge-graph").json()
+    assert page["use_case_diagrams"] == list(catalog.entry("memory/knowledge-graph").use_case_diagrams)

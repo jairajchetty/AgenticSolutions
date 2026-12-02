@@ -232,3 +232,68 @@ def test_rag_name_matches_everywhere_it_is_written():
     guide = Path("src/agentic_solutions/agents/rag_agent/explanation.md").read_text()
     assert guide.startswith("# Retrieval Augmented Generation (RAG)\n")
     assert "The Retrieval Augmented Generation (RAG) pattern" in guide
+
+
+# ---- use case diagrams -------------------------------------------------------
+
+def with_diagrams(use_case: str, diagrams: str | None) -> str:
+    extra = "        use_case: |\n" + "".join(f"          {line}\n" for line in use_case.split("\n"))
+    if diagrams is not None:
+        extra += f"        use_case_diagrams: {diagrams}\n"
+    return MINI.replace("        aliases: [sign-off]\n", "        aliases: [sign-off]\n" + extra)
+
+
+@pytest.fixture
+def diagrams_dir(tmp_path):
+    d = tmp_path / "diagrams"
+    d.mkdir()
+    (d / "a.svg").write_text("<svg/>", encoding="utf-8")
+    return d
+
+
+def load(tmp_path, text, diagrams_dir):
+    return c.load_catalog(write(tmp_path, text), diagrams_dir=diagrams_dir)
+
+
+def fails_with_diagrams(tmp_path, text, diagrams_dir, match):
+    with pytest.raises(c.CatalogError, match=match):
+        load(tmp_path, text, diagrams_dir)
+
+
+def test_use_case_diagrams_load_in_order(tmp_path, diagrams_dir):
+    (cat,) = load(tmp_path, with_diagrams("Intro.\n\n[diagram 1]", "[a.svg]"), diagrams_dir)
+    assert cat.patterns[1].use_case_diagrams == ("a.svg",)
+    assert cat.patterns[0].use_case_diagrams == ()
+
+
+def test_diagram_tag_without_a_listed_diagram_fails(tmp_path, diagrams_dir):
+    fails_with_diagrams(tmp_path, with_diagrams("Intro.\n\n[diagram 2]", "[a.svg]"), diagrams_dir,
+                        r"gov/ok.*diagram 2")
+
+
+def test_missing_diagram_file_fails(tmp_path, diagrams_dir):
+    fails_with_diagrams(tmp_path, with_diagrams("[diagram 1]", "[b.svg]"), diagrams_dir, r"b\.svg")
+
+
+@pytest.mark.parametrize("name", ["../a.svg", "sub/a.svg", "a.png", ".svg"])
+def test_diagram_name_must_be_a_plain_svg_name(tmp_path, diagrams_dir, name):
+    fails_with_diagrams(tmp_path, with_diagrams("[diagram 1]", f"['{name}']"), diagrams_dir, "use_case_diagrams")
+
+
+def test_diagrams_without_use_case_fail(tmp_path, diagrams_dir):
+    text = MINI.replace("        aliases: [sign-off]\n", "        aliases: [sign-off]\n        use_case_diagrams: [a.svg]\n")
+    fails_with_diagrams(tmp_path, text, diagrams_dir, "use_case")
+
+
+def test_mid_sentence_tag_is_not_checked(tmp_path, diagrams_dir):
+    (cat,) = load(tmp_path, with_diagrams("See [diagram 3] here.", None), diagrams_dir)
+    assert cat.patterns[1].use_case_diagrams == ()
+
+
+def test_tag_is_case_insensitive_and_allows_spaces(tmp_path, diagrams_dir):
+    fails_with_diagrams(tmp_path, with_diagrams("[ Diagram  2 ]", "[a.svg]"), diagrams_dir, "diagram 2")
+
+
+def test_shipped_catalog_diagrams_exist():
+    listed = [d for k in c.CATALOG for p in k.patterns for d in p.use_case_diagrams]
+    assert all((c.DIAGRAMS_DIR / d).is_file() for d in listed)
