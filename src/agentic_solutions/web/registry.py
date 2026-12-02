@@ -44,6 +44,7 @@ class BuildContext:
     auto_limit_zar: float = 5000
     library: LibraryClient | None = None  # the RAG demo's MCP client to the library server
     ontology: McpClient | None = None  # the Knowledge Graph demo's MCP client to the ontology server
+    travel: McpClient | None = None  # the travel-planning swarm's MCP client to the travel server
 
 
 @dataclass(frozen=True)
