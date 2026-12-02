@@ -208,3 +208,19 @@ export function useCaseParagraphs(text) {
     .map((p) => p.split("\n").map((line) => line.trim()).filter(Boolean).join(" "))
     .filter(Boolean);
 }
+
+// The use case as blocks in order: {text} paragraphs and {diagram} file names.
+// `[diagram N]` alone as a paragraph places diagram N (from 1) of `diagrams`;
+// a diagram no tag places goes at the end, so none silently goes missing.
+const DIAGRAM_TAG = /^\[\s*diagram\s+(\d+)\s*\]$/i;
+export function useCaseBlocks(text, diagrams) {
+  const files = diagrams ?? [];
+  const placed = new Set();
+  const blocks = useCaseParagraphs(text).map((p) => {
+    const file = files[Number(DIAGRAM_TAG.exec(p)?.[1]) - 1];
+    if (file === undefined) return { text: p };
+    placed.add(file);
+    return { diagram: file };
+  });
+  return [...blocks, ...files.filter((f) => !placed.has(f)).map((f) => ({ diagram: f }))];
+}

@@ -132,3 +132,15 @@ test("useCaseParagraphs splits the owner's text on blank lines", async () => {
   assert.deepEqual(useCaseParagraphs(null), []);
   assert.deepEqual(useCaseParagraphs("   "), []);
 });
+
+test("useCaseBlocks places diagrams where their tags stand", async () => {
+  const { useCaseBlocks } = await import("../../src/agentic_solutions/web/static/guide.js");
+  assert.deepEqual(useCaseBlocks("One.\n\n[diagram 1]\n\nTwo.", ["a.svg"]),
+                   [{ text: "One." }, { diagram: "a.svg" }, { text: "Two." }]);
+  assert.deepEqual(useCaseBlocks("[ Diagram 1 ]", ["a.svg"]), [{ diagram: "a.svg" }]);
+  assert.deepEqual(useCaseBlocks("see [diagram 1] here", ["a.svg"]),
+                   [{ text: "see [diagram 1] here" }, { diagram: "a.svg" }]);   // unplaced: at the end
+  assert.deepEqual(useCaseBlocks("One.\n\n[diagram 2]", ["a.svg", "b.svg"]),
+                   [{ text: "One." }, { diagram: "b.svg" }, { diagram: "a.svg" }]);
+  assert.deepEqual(useCaseBlocks(null, undefined), []);
+});
