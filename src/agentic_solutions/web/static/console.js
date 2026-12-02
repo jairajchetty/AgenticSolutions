@@ -12,7 +12,14 @@
 // place of the prompt: the proposed order, then Approve, Edit quantities or
 // Reject. A decision goes to `onDecide({resume})`; until one is sent the text
 // input is disabled. The card is built with DOM APIs only.
+//
+// A pattern with `lanes` (the travel swarm) draws its parallel agents as a lane
+// group per message: one card per lane, handoff notes under the cards, then the
+// report card (travel swarm spec §5.5–5.6). Tokens and tool chips from a lane
+// agent are not drawn in the chat: its card already shows the tool. The
+// grouping and the report's content come from lanes.js.
 import { approvalView, errorNotice, resumeBody, ENDED_TEXT, REASON_MAX } from "./approval.js";
+import { agentName, applyLane, emptyGroup, handoffText, rand, reportSections, turnsFromState } from "./lanes.js";
 
 const DECIDE_FIRST = "Decide on the order first";
 const OVER_BUDGET = "This total is over the remaining budget; the ERP will refuse it.";
@@ -20,6 +27,8 @@ const NO_CHANGES = "Change at least one quantity, or close Edit quantities to ap
 const REQUOTED_LATER = "Re-quoted after you submit changes";
 const QTY_MIN = 1;
 const QTY_MAX = 999;
+const LANE_MARK = { idle: "", running: "▶", done: "✓", error: "✕" };
+const LANE_WORD = { idle: "Waiting", running: "Running", done: "Done", error: "Error" };
 
 // The text a streamed bubble should end with, once its node has finished, or
 // null to keep what streamed. A refusal after some text streams that text and
@@ -36,9 +45,9 @@ export function settledReply(streamed, update) {
 
 const isApproval = (payload) => payload !== null && typeof payload === "object" && payload.kind === "approval_request";
 
-// createConsole(el, {mode, samples, onSend, onDecide, onNewChat})
+// createConsole(el, {mode, samples, lanes, onSend, onDecide, onNewChat})
 //   -> {onEvent, addUser, addDecision, restore, setBusy, showNotice, reset, setDraft}
-export function createConsole(el, { mode, samples = [], onSend, onDecide, onNewChat }) {
+export function createConsole(el, { mode, samples = [], lanes = [], onSend, onDecide, onNewChat }) {
   const list = el.querySelector("#console-messages");
   const chips = el.querySelector("#console-samples");
   const form = el.querySelector("#console-form");
@@ -46,6 +55,7 @@ export function createConsole(el, { mode, samples = [], onSend, onDecide, onNewC
   const send = el.querySelector("#console-send");
   const newChat = el.querySelector("#console-new");
   const trigger = mode === "trigger";
+  const laneSet = new Set(lanes);
 
   let busy = false;
   let stream = null;   // {node, text: Text} the assistant text being streamed
@@ -54,6 +64,7 @@ export function createConsole(el, { mode, samples = [], onSend, onDecide, onNewC
   let approval = null; // {box, title, controls} while an approval card is pending
   let refocus = false; // a decision was sent from the card: put focus somewhere sensible next
   let lastError = null; // the latest `error` event's message, for the notice after the run
+  let group = null;    // this run's lane group: {box, row, cards, notes, data}
   const placeholder = input.placeholder;
 
   function scroll() {
@@ -120,6 +131,160 @@ export function createConsole(el, { mode, samples = [], onSend, onDecide, onNewC
     prompt = null;
     approval = null;
     syncControls();
+  }
+
+  // ---------- Lane groups, handoff notes and the report card ----------
+
+  function laneGroup() {
+    const box = element("section", "lane-group");
+    box.setAttribute("aria-label", "The team's work on this message");
+    const notes = element("div", "lane-notes");
+    box.append(notes);
+    add(box);
+    return { box, row: null, cards: {}, notes, data: emptyGroup(lanes) };
+  }
+
+  // The five cards appear with the first lane that runs, all idle until then.
+  function laneRow(g) {
+    if (g.row) return;
+    g.row = element("div", "lane-row");
+    for (const agent of lanes) {
+      const card = element("article", "lane-card");
+      const head = element("header", "lane-head");
+      const mark = element("span", "lane-mark");
+      mark.setAttribute("aria-hidden", "true");
+      const word = element("span", "visually-hidden");
+      head.append(element("span", "lane-name", agentName(agent)), mark, word);
+      const tool = element("code", "lane-tool");
+      const summary = element("p", "lane-summary");
+      card.append(head, tool, summary);
+      g.row.append(card);
+      g.cards[agent] = { card, mark, word, tool, summary };
+    }
+    g.box.prepend(g.row);
+  }
+
+  function drawLanes(g) {
+    for (const [agent, lane] of Object.entries(g.data.agents)) {
+      const c = g.cards[agent];
+      if (!c) continue;
+      c.card.className = `lane-card lane-${lane.status}`;
+      c.mark.textContent = LANE_MARK[lane.status] ?? "";
+      c.word.textContent = ` ${LANE_WORD[lane.status] ?? lane.status}`;
+      c.tool.textContent = lane.tool;
+      c.summary.textContent = lane.summary;
+    }
+  }
+
+  function handoffNote(g, n) {
+    const p = element("p", n.quiet ? "handoff-note handoff-quiet" : "handoff-note");
+    p.append(element("span", "handoff-mark", "↪ "), element("span", "", handoffText(n)));
+    g.notes.append(p);
+  }
+
+  function reportTable(caption, heads, rows, foot) {
+    const wrap = element("div", "approval-table report-table");
+    const t = element("table");
+    t.append(element("caption", "visually-hidden", caption));
+    const hr = element("tr");
+    for (const [text, cls] of heads) {
+      const th = element("th", cls, text);
+      th.scope = "col";
+      hr.append(th);
+    }
+    const thead = element("thead");
+    thead.append(hr);
+    const tbody = element("tbody");
+    for (const cells of rows) {
+      const tr = element("tr");
+      cells.forEach((text, i) => tr.append(element("td", heads[i][1], text)));
+      tbody.append(tr);
+    }
+    t.append(thead, tbody);
+    if (foot) t.append(foot);
+    wrap.append(t);
+    return wrap;
+  }
+
+  function bulletList(title, items) {
+    const part = element("div", "report-part");
+    part.append(element("h4", "report-label", title));
+    const ul = element("ul", "report-list");
+    for (const item of items) ul.append(element("li", "", item));
+    part.append(ul);
+    return part;
+  }
+
+  function reportCard(g, report) {
+    const s = reportSections(report);
+    const box = element("section", "report-card");
+    const title = element("h3", "report-title", "Trip report");
+    box.append(title, element("p", "report-summary", s.summary));
+    if (s.limitReached || s.unresolved.length) {
+      const part = bulletList(s.limitReached ? "Handoff limit reached: unresolved" : "Unresolved", s.unresolved);
+      part.classList.add("report-unresolved");
+      box.append(part);
+    }
+    if (s.travel.length) {
+      const dl = element("dl", "approval-facts");
+      for (const row of s.travel) fact(dl, row.label, row.detail);
+      box.append(dl);
+    }
+    if (s.days.length) {
+      box.append(reportTable("Day plan", [["Date", ""], ["Weather", ""], ["Morning", ""], ["Afternoon", ""], ["Evening", ""]],
+        s.days.map((d) => [d.date, d.weather, d.morning, d.afternoon, d.evening])));
+    }
+    if (s.costs.length) {
+      const tfoot = element("tfoot");
+      const total = element("tr");
+      const label = element("th", "", "Total");
+      label.scope = "row";
+      label.colSpan = 3;
+      total.append(label, element("td", "num", rand(s.total)));
+      tfoot.append(total);
+      if (s.budget != null) {
+        const budget = element("tr", "report-budget");
+        const cell = element("td", "", `Budget ${rand(s.budget)} · ${s.difference >= 0
+          ? `${rand(s.difference)} under` : `${rand(-s.difference)} over`}`);
+        cell.colSpan = 4;
+        budget.append(cell);
+        tfoot.append(budget);
+      }
+      box.append(reportTable("Costs", [["Item", ""], ["Price", "num"], ["Qty", "num"], ["Subtotal", "num"]],
+        s.costs.map((c) => [c.label, rand(c.amount_zar), String(c.quantity), rand(c.subtotal)]), tfoot));
+    }
+    if (s.changes.length) box.append(bulletList("What changed and why", s.changes));
+    if (s.notes.length) box.append(bulletList("Notes", s.notes));
+    g.box.append(box);
+  }
+
+  // Live: the first lane, handoff or report event of a run starts its group.
+  function onLaneEvent(evt) {
+    group ??= laneGroup();
+    if (evt.type === "report") reportCard(group, evt.report || {});
+    else {
+      group.data = applyLane(group.data, evt);
+      if (evt.type === "lane") laneRow(group);
+      if (evt.type === "handoff") handoffNote(group, group.data.notes.at(-1));
+      drawLanes(group);
+    }
+    scroll();
+  }
+
+  // Restore: one turn's group, drawn after its user message.
+  function restoreTurn(turn) {
+    const ran = Object.keys(turn.lanes).length > 0;
+    if (!ran && !turn.handoffs.length && !turn.report) return;
+    const g = laneGroup();
+    if (ran) {
+      laneRow(g);
+      for (const [agent, lane] of Object.entries(turn.lanes)) {
+        if (agent in g.data.agents) g.data.agents[agent] = { ...g.data.agents[agent], ...lane };
+      }
+      drawLanes(g);
+    }
+    for (const n of turn.handoffs) handoffNote(g, n);
+    if (turn.report) reportCard(g, turn.report);
   }
 
   // ---------- The approval card ----------
@@ -417,7 +582,7 @@ export function createConsole(el, { mode, samples = [], onSend, onDecide, onNewC
       const box = bubble("refusal", update.refusal, "✕ Refused by the guardrail");
       box.setAttribute("role", "alert");
     }
-    if (!trigger) {
+    if (!trigger && !laneSet.has(evt.node)) {
       // A node that produced a reply without streaming tokens still gets a bubble.
       const streamed = stream && stream.node === evt.node;
       if (streamed) {
@@ -435,15 +600,21 @@ export function createConsole(el, { mode, samples = [], onSend, onDecide, onNewC
         stream = null;
         card = null;
         lastError = null;
+        group = null;
         break;
       case "token":
-        streamText(evt.node, evt.text);
+        if (!laneSet.has(evt.node)) streamText(evt.node, evt.text);
         break;
       case "tool_call":
-        chip("chip-call", `Tool call: ${evt.name}`, JSON.stringify(evt.args));
+        if (!laneSet.has(evt.node)) chip("chip-call", `Tool call: ${evt.name}`, JSON.stringify(evt.args));
         break;
       case "tool_result":
-        chip("chip-result", `Tool result: ${evt.name}`, String(evt.content));
+        if (!laneSet.has(evt.node)) chip("chip-result", `Tool result: ${evt.name}`, String(evt.content));
+        break;
+      case "lane":
+      case "handoff":
+      case "report":
+        if (laneSet.size) onLaneEvent(evt);
         break;
       case "node_finished":
         onNodeFinished(evt);
@@ -453,6 +624,10 @@ export function createConsole(el, { mode, samples = [], onSend, onDecide, onNewC
         break;
       case "error":
         lastError = evt.message;
+        if (group) {  // every lane still running failed with the run
+          group.data = applyLane(group.data, evt);
+          drawLanes(group);
+        }
         bubble("error", evt.message, "✕ Error").setAttribute("role", "alert");
         break;
       case "run_finished":
@@ -479,9 +654,11 @@ export function createConsole(el, { mode, samples = [], onSend, onDecide, onNewC
     approval = null;
     stream = null;
     card = null;
+    group = null;
     const values = stateResponse.values || {};
     const messages = values.messages || [];
-    for (const m of messages) {
+    const turns = laneSet.size ? turnsFromState(values) : [];
+    messages.forEach((m, i) => {
       if (m.role === "user") bubble("user", m.content ?? "", "You");
       else if (m.role === "assistant" && trigger) {
         const c = resultCard();
@@ -491,7 +668,9 @@ export function createConsole(el, { mode, samples = [], onSend, onDecide, onNewC
         for (const call of m.tool_calls || []) chip("chip-call", `Tool call: ${call.name}`, JSON.stringify(call.args));
         if (m.content) bubble("assistant", m.content, "Agent");
       } else if (m.role === "tool") chip("chip-result", `Tool result: ${m.name ?? "tool"}`, m.content);
-    }
+      for (const turn of turns) if (turn.at === i) restoreTurn(turn);
+    });
+    for (const turn of turns) if (turn.at >= messages.length) restoreTurn(turn);
     // The guardrail removed the refused prompt from `messages`, so stand in for
     // it. `refusal` outlives later turns (a blank message or `stop` keeps it),
     // so it is drawn only while it is still the latest event: when the last
@@ -517,6 +696,7 @@ export function createConsole(el, { mode, samples = [], onSend, onDecide, onNewC
     approval = null;
     stream = null;
     card = null;
+    group = null;
     refocus = false;
     syncControls();
   }

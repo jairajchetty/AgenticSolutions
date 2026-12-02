@@ -918,6 +918,75 @@ h3 {
 .chip-label { flex: none; font-family: var(--font-display); font-weight: 600; }
 .chip-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* ---------- Lane groups (travel swarm spec §5.5) ----------
+   One group per message that runs the parallel agents: five cards side by
+   side across the console (desktop only), handoff notes under them, then the
+   report card. Text stays ink or muted ink; the left edge carries the status
+   (amber running, ink done, signal red error) next to the ▶ ✓ ✕ marks. */
+
+.lane-group { align-self: stretch; display: grid; gap: 8px; min-width: 0; }
+.lane-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.lane-card {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 6px 10px 8px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--rule);
+  border-radius: 2px;
+}
+.lane-running { border-left-color: var(--amber); }
+.lane-done { border-left-color: var(--ink); }
+.lane-error { border-left-color: var(--signal-red); }
+.lane-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.lane-name { font-family: var(--font-display); font-weight: 600; }
+.lane-idle .lane-name { color: var(--muted-ink); }
+.lane-mark { font-weight: 700; }
+.lane-tool {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--muted-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lane-summary { margin: 0; font-size: 0.875rem; overflow-wrap: anywhere; }
+.lane-summary:empty { display: none; }
+
+.lane-notes { display: grid; gap: 2px; }
+.lane-notes:empty { display: none; }
+.handoff-note { margin: 0; overflow-wrap: anywhere; }
+.handoff-mark { font-weight: 700; }
+.handoff-quiet { font-size: 0.875rem; color: var(--muted-ink); }
+
+/* The report: a paper sheet like the approval card; its tables and facts
+   reuse the approval card's styles. */
+.report-card {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  background: var(--paper);
+  border: 1px solid var(--rule-strong);
+  border-top: 3px solid var(--navy);
+  border-radius: 2px;
+  box-shadow: var(--sheet-edge);
+}
+.report-title { margin: 0; font-size: var(--step-1); line-height: 1.2; }
+.report-summary { margin: 0; }
+.report-table td { overflow-wrap: anywhere; }
+.approval-table tfoot > tr.report-budget > * {
+  padding-top: 0;
+  font-weight: 400;
+  color: var(--muted-ink);
+  border-top: 0;
+}
+.report-part { display: grid; gap: 2px; }
+.report-label { margin: 0; font-family: var(--font-display); font-size: 1rem; font-weight: 600; color: var(--muted-ink); }
+.report-list { margin: 0; padding-left: 1.25em; }
+.report-unresolved { padding: 6px 10px; border-left: 3px solid var(--signal-red); }
+
 /* ---------- The approval card (Approval spec §5.3) ----------
    A paper sheet inside the console. Approve is the only amber in view (Send
    steps down to an outline while the card is pending); the focus ring is ink

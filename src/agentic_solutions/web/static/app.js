@@ -437,6 +437,7 @@ function dispatch(b, evt) {
   switch (evt.type) {
     case "run_started":
       for (const n of b.pattern.topology.nodes) g.setNodeState(n.id, "idle");
+      b.active.clear();  // nodes left over from an aborted run are not this run's to fail
       break;
     case "node_started":
       g.setNodeState(evt.node, "active");
@@ -720,6 +721,7 @@ async function openBench(pattern) {
   b.console = createConsole($("console"), {
     mode: pattern.mode,
     samples: pattern.samples,
+    lanes: pattern.lanes,
     onSend: (text) => send(b, text),
     onDecide: (body) => decide(b, body),
     onNewChat: () => startNewChat(b),
