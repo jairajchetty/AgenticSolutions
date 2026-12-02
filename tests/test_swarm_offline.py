@@ -73,6 +73,9 @@ async def test_winter_sample_shows_both_handoffs(swarm):
     assert any(day["weather"]["rainy"] for day in report["days"])  # the rain check had something to check
     assert rainy_outdoor(report) == []
     assert report["costs"]["within_budget"] is True and not report["limit_reached"]
+    # Hotel saves what Budget asked for, no more than it needs to: a good hotel and a realistic total.
+    assert report["hotel"]["stars"] >= 4
+    assert 0.6 * report["costs"]["budget"] < report["costs"]["total"] <= report["costs"]["budget"]
     assert report["changes"] == [{k: h[k] for k in ("from", "to", "reason")}
                                  for h in values["handoffs"] if h["chosen"]]
 
@@ -87,11 +90,11 @@ async def test_summer_sample_has_no_rain_swap(swarm):
 
 async def test_followup_offline(swarm):
     t = await swarm("followup")
-    await t.send(WINTER)
+    replaced = (await t.send(WINTER))["reports"][-1]["report"]["hotel"]
     values = await t.send("Swap the hotel for something near the beach")
     assert [r["turn"] for r in values["reports"]] == [0, 1]
     report = values["reports"][-1]["report"]
-    assert report["hotel"]["area"] == "Camps Bay"
+    assert report["hotel"]["area"] == "Camps Bay" and report["hotel"]["id"] != replaced["id"]
     assert chosen_handoffs(values, turn=1)[0] == ("itinerary", "hotel")
     assert rainy_outdoor(report) == [] and report["costs"]["within_budget"] is True
 

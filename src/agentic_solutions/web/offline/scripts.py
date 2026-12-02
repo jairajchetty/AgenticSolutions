@@ -641,6 +641,22 @@ def _searches(agent: str, trip: dict) -> list[tuple[str, dict]]:
     return [("search_restaurants", {"price_level": 1 if task else 2})]
 
 
+def _revised_hotel(trip: dict, records: list[dict]) -> dict:
+    """A revision: the best-rated other hotel whose stay keeps the trip within budget.
+
+    The most the stay may cost is the current stay's total plus the budget's `difference` from the
+    cost tool (negative when over), so the hotel saves what Budget asked for and no more than it must.
+    With no costs yet, or no hotel that fits, it takes the cheapest other hotel.
+    """
+    current, costs = _chosen(trip, "hotel") or {}, trip.get("costs")
+    others = [h for h in records if h["id"] != current.get("id")] or records
+    if costs and current:
+        fits = [h for h in others if h["total"] <= current["total"] + costs["difference"]]
+        if fits:
+            return max(fits, key=lambda h: h["stars"])  # ties: the store's order
+    return min(others, key=lambda h: h["total"])
+
+
 def _pick(agent: str, trip: dict, results: list[list[dict]]) -> tuple[list[dict], str]:
     """The researcher's choice from its search results, and its one line for the team."""
     task, days = trip.get("task"), (trip.get("brief") or {}).get("nights", 0) + 1
@@ -649,8 +665,7 @@ def _pick(agent: str, trip: dict, results: list[list[dict]]) -> tuple[list[dict]
         best = min(records, key=lambda f: f["fare_pp"])
         return [best], f"{best['airline']}, R{best['fare_pp']:,} pp return"
     if agent == "hotel":
-        # The first choice is the highest rated; a revision takes the cheapest that meets the request.
-        best = min(records, key=lambda h: h["total"]) if task else max(records, key=lambda h: h["stars"])
+        best = _revised_hotel(trip, records) if task else max(records, key=lambda h: h["stars"])
         return [best], f"{best['name']}, {best['area']}, {best['stars']} stars, R{best['total']:,} for the stay"
     if agent == "weather":
         rainy = sum(1 for d in records if d["rainy"])
