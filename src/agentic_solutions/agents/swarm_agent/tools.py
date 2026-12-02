@@ -3,6 +3,8 @@
 * Each researcher gets one travel search, which wraps the travel MCP server's tool of the same
   name, and `submit`, which records its choice.
 * Intake gets `set_brief`, checked here before the fan-out starts.
+* Budget and Itinerary get one `transfer_to_<peer>` per peer they may hand off to, and
+  Itinerary gets `write_report`.
 
 A travel result reaches the model as compact JSON; a tool error reaches it as text starting
 "Error:", so it can correct itself. The nodes read `submit` and `set_brief` calls themselves.
@@ -23,6 +25,8 @@ MAX_NIGHTS = 14
 MAX_TRAVELLERS = 8
 SUBMIT = "submit"
 SET_BRIEF = "set_brief"
+WRITE_REPORT = "write_report"
+TRANSFER = "transfer_to_"
 
 
 class FlightArgs(BaseModel):
@@ -118,6 +122,46 @@ submit_tool = StructuredTool.from_function(
 set_brief_tool = StructuredTool.from_function(
     func=_recorded, name=SET_BRIEF, args_schema=BriefArgs,
     description="Save the trip brief once the user has given every detail. Never guess a detail.")
+
+
+class TransferArgs(BaseModel):
+    reason: str = Field(description="Why you hand off, in one short line, for example 'R4,000 over budget'.")
+    request: str = Field(description="What the next agent should do, for example 'find a hotel under R1,800 a night'.")
+
+
+def transfer_tool(peer: str) -> BaseTool:
+    """The handoff to `peer`; the node turns the call into `Command(goto=peer)`."""
+    return StructuredTool.from_function(
+        func=_recorded, name=f"{TRANSFER}{peer}", args_schema=TransferArgs,
+        description=f"Hand the trip to {peer.capitalize()}, with your reason and a clear request. This ends your turn.")
+
+
+class DayPlan(BaseModel):
+    date: str = Field(description="The day, YYYY-MM-DD, as in the forecast.")
+    morning: str = Field(description="An activity or meal, with its area.")
+    afternoon: str = Field(description="An activity or meal, with its area.")
+    evening: str = Field(description="An activity or meal, with its area.")
+
+
+class ReportArgs(BaseModel):
+    summary: str = Field(description="One line that sums up the trip.")
+    days: list[DayPlan] = Field(description="One entry per day of the trip, in order.")
+    notes: list[str] = Field(default_factory=list, description="Short tips for the travellers.")
+    unresolved: list[str] = Field(default_factory=list, description="Anything the team could not settle.")
+
+
+report_tool = StructuredTool.from_function(
+    func=_recorded, name=WRITE_REPORT, args_schema=ReportArgs,
+    description="Write the trip report: the summary, the plan for each day, notes and anything unresolved. "
+                "Flights, the hotel, the costs and the weather are added from the trip file.")
+
+
+def parse_report(args: dict) -> ReportArgs | str:
+    """The report's arguments, or a plain error the model can act on."""
+    try:
+        return ReportArgs.model_validate(args)
+    except ValidationError as err:
+        return _validation_error(WRITE_REPORT)(err)
 
 
 class BriefError(ValueError):

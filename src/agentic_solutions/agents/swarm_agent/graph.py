@@ -12,8 +12,14 @@ Phase 1, the fan-out: Intake turns the request into a brief, asking for anything
 A valid brief sends one `Command` to all five researchers, which run in the same step.
 Each writes only its own result key, so they never collide; the `join` waits for all five.
 
-Phase 2, the handoffs: Budget and Itinerary choose their next peer with `transfer_to_<peer>`
-tools. In this part they are stubs: Budget goes to Itinerary, and Itinerary back to `ask`.
+Phase 2, the handoffs: Budget totals the trip with `calculate_trip_cost`, called from code, then
+its model chooses who works next. Budget and Itinerary hand off with `transfer_to_<peer>` tools;
+a researcher handed a task returns to Budget, which rechecks the cost. After
+`MAX_HANDOFFS` chosen handoffs in one user message, any transfer goes to Itinerary, which must
+write the report and list what is unresolved. Itinerary's rain check is enforced in code.
+
+Follow-ups: after a report, `ask` sends the next message to Itinerary. It answers a question
+in plain text, hands a narrow change to one researcher, or hands a changed brief to Intake.
 
 Every node's `Command[Literal[...]]` lists the targets in `PEERS`, so the drawn graph shows
 exactly the allowed moves. Each researcher keeps its tool calls in `work`, never in
@@ -40,8 +46,8 @@ from agentic_solutions.common.mcp_client import McpClient, UnavailableClient
 from agentic_solutions.mcp_servers.travel.server import TRAVEL_UNAVAILABLE
 
 from . import prompts
-from .tools import (SEARCHES, SET_BRIEF, SUBMIT, BriefError, default_search, set_brief_tool, submit_tool,
-                    travel_tool, validate_brief)
+from .tools import (SEARCHES, SET_BRIEF, SUBMIT, TRANSFER, WRITE_REPORT, BriefError, default_search,
+                    parse_report, report_tool, set_brief_tool, submit_tool, transfer_tool, travel_tool, validate_brief)
 
 AGENTS = ("intake", "flight", "hotel", "weather", "activities", "restaurants", "budget", "itinerary")
 RESEARCHERS = AGENTS[1:6]
@@ -182,14 +188,100 @@ def join(state: State) -> dict:
     return {}
 
 
-def budget(state: State) -> Command[Literal[PEERS["budget"]]]:
-    """Stub until part 2: Budget will total the trip and hand off. For now it passes to Itinerary."""
-    return Command(goto="itinerary")
+def _chosen_handoffs(state: State) -> list[dict]:
+    """This message's handoffs that an agent chose: the ones that count toward the limit."""
+    turn = turn_of(state)
+    return [h for h in state.get("handoffs") or [] if h["turn"] == turn and h["chosen"]]
 
 
-def itinerary(state: State) -> Command[Literal[PEERS["itinerary"]]]:
-    """Stub until part 2: Itinerary will write the report. For now it waits for the user."""
-    return Command(goto="ask", update={"active_agent": "itinerary"})
+def _log_handoff(state: State, sender: str, to: str, reason: str, request: str, chosen: bool) -> list[dict]:
+    """Tell the page about a handoff, and return its entry for the `handoffs` log."""
+    get_stream_writer()({"type": "handoff", "from": sender, "to": to, "reason": reason, "request": request})
+    return [{"turn": turn_of(state), "from": sender, "to": to, "reason": reason, "request": request,
+             "chosen": chosen}]
+
+
+def _handoff(state: State, sender: str, peer: str, args: dict, update: dict) -> Command:
+    """A `transfer_to_<peer>` call: log it, write the receiver's task and go there.
+
+    At the limit, the transfer goes to Itinerary instead, which must write the report.
+    """
+    reason, request = str(args.get("reason") or "").strip(), str(args.get("request") or "").strip()
+    tasks = {k: v for k, v in (state.get("tasks") or {}).items() if k != sender}
+    if len(_chosen_handoffs(state)) >= MAX_HANDOFFS:
+        limit = f"The handoff limit ({MAX_HANDOFFS} for this message) is reached."
+        wanted = f"{sender.capitalize()} wanted {peer.capitalize()} to: {request or reason}"
+        tasks["itinerary"] = {"forced": True, "from": sender, "reason": limit,
+                              "request": f"Write the report now and list what is unresolved. {wanted}"}
+        logged = _log_handoff(state, sender, "itinerary", limit, wanted, chosen=False)
+        return Command(goto="itinerary", update={**update, "tasks": tasks, "handoffs": logged})
+    tasks[peer] = {"from": sender, "reason": reason, "request": request}
+    logged = _log_handoff(state, sender, peer, reason, request, chosen=True)
+    return Command(goto=peer, update={**update, "tasks": tasks, "handoffs": logged})
+
+
+def cost_items(state: State) -> list[dict]:
+    """The chosen options as `calculate_trip_cost` items. The tool multiplies and adds; the model never does."""
+    n = (state.get("brief") or {}).get("travellers", 1)
+
+    def chosen(key: str) -> Any:
+        return (state.get(key) or {}).get("chosen")
+
+    items = []
+    if flight := chosen("flights"):
+        items.append({"label": f"Flights: {flight['airline']}", "amount_zar": flight["fare_pp"], "quantity": n})
+    if hotel := chosen("hotel"):
+        items.append({"label": f"Hotel: {hotel['name']}", "amount_zar": hotel["total"], "quantity": 1})
+    items += [{"label": f"Activity: {a['name']}", "amount_zar": a["price_pp"], "quantity": n}
+              for a in chosen("activities") or []]
+    items += [{"label": f"Meal: {r['name']}", "amount_zar": r["price_pp"], "quantity": n}
+              for r in chosen("restaurants") or []]
+    return items
+
+
+def _rain_clashes(state: State, days: list[dict]) -> list[str]:
+    """Each outdoor activity the plan puts on a rainy day, as "day N (date): name"."""
+    forecast = (state.get("forecast") or {}).get("chosen") or []
+    rainy = {d["date"]: i + 1 for i, d in enumerate(forecast) if d.get("rainy")}
+    activities = state.get("activities") or {}
+    outdoor = {a["name"] for a in [*(activities.get("options") or []), *(activities.get("chosen") or [])]
+               if not a.get("indoor")}
+    clashes = []
+    for day in days:
+        if day["date"] not in rainy:
+            continue
+        plan = " ".join(day[slot] for slot in ("morning", "afternoon", "evening")).lower()
+        clashes += [f"day {rainy[day['date']]} ({day['date']}): {name}" for name in sorted(outdoor)
+                    if name.lower() in plan]
+    return clashes
+
+
+def _report(state: State, summary: str, days: list[dict], notes: list[str], unresolved: list[str],
+            limit_reached: bool) -> dict:
+    """The report record. Its weather, flights, hotel, costs and changes come from the trip file."""
+    weather = {d["date"]: {k: v for k, v in d.items() if k != "date"}
+               for d in (state.get("forecast") or {}).get("chosen") or []}
+    costs = state.get("costs")
+    unresolved = list(unresolved)
+    if limit_reached:
+        if costs and not costs["within_budget"]:
+            over = f"R{-costs['difference']:,} over budget; not resolved"
+            unresolved += [] if over in unresolved else [over]
+        if not unresolved:
+            unresolved.append(f"The handoff limit ({MAX_HANDOFFS} for this message) was reached before the "
+                              "team finished.")
+    return {
+        "summary": summary,
+        "days": [{"date": d["date"], "weather": weather.get(d["date"]), "morning": d.get("morning", ""),
+                  "afternoon": d.get("afternoon", ""), "evening": d.get("evening", "")} for d in days],
+        "notes": list(notes),
+        "unresolved": unresolved,
+        "flights": (state.get("flights") or {}).get("chosen"),
+        "hotel": (state.get("hotel") or {}).get("chosen"),
+        "costs": costs,
+        "changes": [{"from": h["from"], "to": h["to"], "reason": h["reason"]} for h in _chosen_handoffs(state)],
+        "limit_reached": limit_reached,
+    }
 
 
 def build_graph(*, travel: McpClient, checkpointer=None, llm_factory: LLMFactory | None = None):
@@ -308,14 +400,128 @@ def build_graph(*, travel: McpClient, checkpointer=None, llm_factory: LLMFactory
                 "work": {agent: visit},
                 "lane_log": [{"turn": turn_of(state), "agent": agent, "status": status, "summary": summary}],
             }
-            if task is not None and "budget" in PEERS[agent]:  # a revision returns to Budget
+            if task is not None and "budget" in PEERS[agent]:  # a revision returns to Budget; not a chosen handoff
                 update["tasks"] = {k: v for k, v in state["tasks"].items() if k != agent}
+                update["handoffs"] = _log_handoff(state, agent, "budget", f"Revised: {summary}",
+                                                  "Recheck the cost.", chosen=False)
                 return Command(goto="budget", update=update)
             return Command(goto="join", update=update)
 
         node.__name__ = agent
         node.__annotations__["return"] = Command[Literal[PEERS[agent]]]
         return node
+
+    budget_transfers = {f"{TRANSFER}{p}": p for p in PEERS["budget"]}
+    itinerary_transfers = {f"{TRANSFER}{p}": p for p in PEERS["itinerary"] if p != "ask"}
+
+    async def budget(state: State, config: RunnableConfig) -> Command[Literal[PEERS["budget"]]]:
+        """Total the trip with the cost tool, then let the model choose who works next."""
+        items, budget_zar = cost_items(state), (state.get("brief") or {}).get("budget_zar", 0)
+        args = {"items": items, "budget_zar": budget_zar}
+        result = await travel.call("calculate_trip_cost", args) if items else "Error: nothing has been chosen yet."
+        costs = result if isinstance(result, dict) else None
+        cost_call = {"name": "calculate_trip_cost", "args": args, "id": f"auto-{uuid4().hex[:12]}"}
+        visit: list = [AIMessage("", tool_calls=[cost_call]),
+                       _tool_message(result if isinstance(result, str) else json.dumps(result), cost_call)]
+        update: dict = {"costs": costs, "work": {"budget": visit}}
+        state = {**state, "costs": costs}
+
+        llm = (llm_factory or get_llm)().bind_tools([transfer_tool(p) for p in PEERS["budget"]])
+        prompt = [SystemMessage(prompts.BUDGET), HumanMessage(prompts.trip_file(state, "budget"))]
+        talk: list = []  # the model's own exchange; the cost call above stays out of its prompt
+        for _ in range(MAX_ROUNDS):
+            reply = declined_or(await llm.ainvoke([*prompt, *talk], config))
+            talk.append(reply)
+            if not reply.tool_calls:
+                break
+            taken = None
+            for call in reply.tool_calls:
+                if call["name"] not in budget_transfers:
+                    content = _unknown_tool(call["name"], list(budget_transfers))
+                elif taken is not None:
+                    content = "Ignored: you already handed off."
+                else:
+                    taken, content = call, f"Handed to {budget_transfers[call['name']].capitalize()}."
+                talk.append(_tool_message(content, call))
+            if taken is not None:
+                visit += talk
+                return _handoff(state, "budget", budget_transfers[taken["name"]], taken["args"], update)
+        visit += talk
+        logged = _log_handoff(state, "budget", "itinerary", "No handoff chosen.", "Build the days.", chosen=False)
+        return Command(goto="itinerary", update={**update, "handoffs": logged})
+
+    async def itinerary(state: State, config: RunnableConfig) -> Command[Literal[PEERS["itinerary"]]]:
+        """Write the report, answer a follow-up, or hand a change on."""
+        turn = turn_of(state)
+        task = (state.get("tasks") or {}).get("itinerary") or {}
+        forced = bool(task.get("forced"))
+        # The plan changed this message and has no report yet: a text reply is not enough.
+        needs_report = forced or (any(e["turn"] == turn for e in state.get("lane_log") or [])
+                                  and not any(r["turn"] == turn for r in state.get("reports") or []))
+        tasks = {k: v for k, v in (state.get("tasks") or {}).items() if k != "itinerary"}
+        all_tools = [*(transfer_tool(p) for p in itinerary_transfers.values()), report_tool]
+        prompt = [SystemMessage(prompts.ITINERARY), HumanMessage(prompts.trip_file(state, "itinerary")),
+                  *state["messages"]]
+        visit: list = []
+        problem = "Itinerary did not write the day plan."
+
+        def finish(report: dict) -> Command:
+            get_stream_writer()({"type": "report", "report": report})
+            return Command(goto="ask", update={"reports": [{"turn": turn, "report": report}],
+                                               "active_agent": "itinerary", "tasks": tasks,
+                                               "work": {"itinerary": visit}})
+
+        for _ in range(MAX_ROUNDS):
+            llm = (llm_factory or get_llm)()
+            llm = llm.bind_tools([report_tool], tool_choice=WRITE_REPORT) if forced else llm.bind_tools(all_tools)
+            allowed = [WRITE_REPORT] if forced else [*itinerary_transfers, WRITE_REPORT]
+            reply = declined_or(await llm.ainvoke([*prompt, *visit], config))
+            visit.append(reply)
+            if not reply.tool_calls:
+                if not needs_report:
+                    answer = reply if reply.text.strip() else AIMessage("I couldn't answer that from the trip file.")
+                    return Command(goto="ask", update={"messages": [answer], "active_agent": "itinerary",
+                                                       "tasks": tasks, "work": {"itinerary": visit}})
+                visit.append(HumanMessage("Write the report with write_report first."))
+                continue
+            report, handoff = None, None
+            for call in reply.tool_calls:
+                name = call["name"]
+                if report is not None or handoff is not None:
+                    content = "Ignored: you already finished this turn."
+                elif name == WRITE_REPORT:
+                    parsed = parse_report(call["args"])
+                    if isinstance(parsed, str):
+                        content = problem = parsed
+                    else:
+                        days = [d.model_dump() for d in parsed.days]
+                        if clashes := _rain_clashes(state, days):
+                            content = problem = (
+                                f"Error: rain is forecast, but these outdoor activities are planned: "
+                                f"{'; '.join(clashes)}. Swap each for an indoor activity, or hand off to "
+                                "Activities with transfer_to_activities.")
+                        else:
+                            report = _report(state, parsed.summary, days, parsed.notes, parsed.unresolved, forced)
+                            content = "Report recorded."
+                elif name in allowed and len(_chosen_handoffs(state)) >= MAX_HANDOFFS:
+                    forced = needs_report = True
+                    content = problem = (f"Error: the handoff limit ({MAX_HANDOFFS} for this message) is reached. "
+                                         "Write the report now with write_report, and list what is unresolved.")
+                elif name in allowed:
+                    handoff, content = call, f"Handed to {itinerary_transfers[name].capitalize()}."
+                else:
+                    content = _unknown_tool(name, allowed)
+                visit.append(_tool_message(content, call))
+            if report is not None:
+                return finish(report)
+            if handoff is not None:
+                return _handoff(state, "itinerary", itinerary_transfers[handoff["name"]], handoff["args"],
+                                {"work": {"itinerary": visit}})
+
+        # Out of rounds: the result is still a report, built from the trip file, with the problem unresolved.
+        days = [{"date": d["date"]} for d in (state.get("forecast") or {}).get("chosen") or []]
+        return finish(_report(state, "The day plan could not be finished; the team's choices are below.", days,
+                              [], [problem.removeprefix("Error:").strip()], forced))
 
     builder = StateGraph(State)
     builder.add_node("ask", ask)
