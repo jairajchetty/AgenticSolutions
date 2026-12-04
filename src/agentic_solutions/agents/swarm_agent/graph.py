@@ -344,8 +344,10 @@ def build_graph(*, travel: McpClient, checkpointer=None, llm_factory: LLMFactory
                 if records is None:
                     problem = content.removeprefix("Error:").strip()
                     return
-                options = records
                 found.update({r["id"]: r for r in records if "id" in r})
+                # Every search this visit adds to the options: a later search that finds nothing must not
+                # erase earlier results. Records without ids (Weather's forecast) are the latest search's.
+                options = list(found.values()) if found else records
 
             for _ in range(MAX_ROUNDS):
                 reply = declined_or(await llm.ainvoke([*prompt, *visit], config))

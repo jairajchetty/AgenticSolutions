@@ -32,6 +32,8 @@ class ModelEntry:
     label: str
     provider: Literal["anthropic", "openrouter"]
     model: str
+    # OpenRouter only: how hard a reasoning model thinks before it answers. Unset sends nothing.
+    reasoning_effort: str | None = None
 
 
 # The offline script is not a provider model and is never passed to make_model.
@@ -39,10 +41,13 @@ OFFLINE = ModelEntry("offline", "Offline (scripted)", "offline", "")  # type: ig
 
 DEFAULT_ENTRIES: tuple[ModelEntry, ...] = (
     ModelEntry("claude-haiku", "Claude Haiku 5.5", "anthropic", "claude-haiku-5-5"),
-    ModelEntry("deepseek", "DeepSeek V4.1 Flash (via OpenRouter)", "openrouter", DEEPSEEK_SLUG),
+    # Low effort: at the default, its hidden reasoning can use the whole output limit and leave no answer.
+    ModelEntry("deepseek", "DeepSeek V4.1 Flash (via OpenRouter)", "openrouter", DEEPSEEK_SLUG,
+               reasoning_effort="low"),
 )
 
 _FIELDS = ("id", "label", "provider", "model")
+REASONING_EFFORTS = ("low", "medium", "high")
 
 
 def load_entries(raw: str | None) -> tuple[ModelEntry, ...]:
@@ -70,8 +75,11 @@ def load_entries(raw: str | None) -> tuple[ModelEntry, ...]:
             raise ValueError(f"{where} repeats the id '{item['id']}'")
         if item["provider"] not in CREDENTIAL_ENV:
             raise ValueError(f"{where} has an unknown provider '{item['provider']}'; use anthropic or openrouter")
+        effort = item.get("reasoning_effort")
+        if effort is not None and effort not in REASONING_EFFORTS:
+            raise ValueError(f"{where} has an unknown reasoning_effort {effort!r}; use low, medium or high")
         seen.add(item["id"])
-        entries.append(ModelEntry(*(item[name] for name in _FIELDS)))
+        entries.append(ModelEntry(*(item[name] for name in _FIELDS), reasoning_effort=effort))
     return tuple(entries)
 
 

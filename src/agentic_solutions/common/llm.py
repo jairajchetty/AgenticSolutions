@@ -91,13 +91,17 @@ def make_model(entry, settings) -> BaseChatModel:
             headers["HTTP-Referer"] = settings.openrouter_site_url
         if settings.openrouter_app_title:
             headers["X-Title"] = settings.openrouter_app_title
+        body: dict = {"provider": provider}
+        effort = getattr(entry, "reasoning_effort", None)
+        if effort:
+            body["reasoning"] = {"effort": effort}
         return cls(
             model=entry.model,
             base_url=OPENROUTER_URL,
             api_key=os.environ.get("OPENROUTER_API_KEY"),
             max_tokens=MAX_TOKENS,  # sent as max_completion_tokens, OpenRouter's current field
             stream_usage=True,  # with a custom base_url it is off, and streamed runs report 0 tokens
-            extra_body={"provider": provider},
+            extra_body=body,
             default_headers=headers or None,
         )
     raise ValueError(f"Unknown provider '{entry.provider}'")

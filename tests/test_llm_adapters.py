@@ -129,3 +129,13 @@ def test_live_graph_uses_declined_text(monkeypatch):
     fake = RefusingModel(responses=["I will not say"])
     out = chat.build_graph(llm_factory=lambda: fake).invoke({"messages": []}, {"recursion_limit": 25})
     assert [m.content for m in out["messages"] if m.type == "ai"] == ["The model declined this request."]
+
+
+def test_openrouter_reasoning_effort_is_sent_only_when_set(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "dummy-key")
+    low = ModelEntry("deepseek", "DeepSeek", "openrouter", "deepseek/deepseek-chat", reasoning_effort="low")
+    body = make_model(low, Settings())._get_request_payload([HumanMessage("hi")])["extra_body"]
+    assert body["reasoning"] == {"effort": "low"}
+    assert body["provider"]["require_parameters"] is True
+    plain = make_model(ROUTER, Settings())._get_request_payload([HumanMessage("hi")])["extra_body"]
+    assert "reasoning" not in plain

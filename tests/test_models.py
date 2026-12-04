@@ -149,3 +149,18 @@ def test_main_uses_settings_host_port(monkeypatch):
     assert args == ("agentic_solutions.web.app:create_app",)
     assert kwargs["host"] == "127.0.0.1" and kwargs["port"] == 8123 and kwargs["workers"] == 1
     assert kwargs["proxy_headers"] is False                     # never rewrite the peer from headers
+
+
+def test_deepseek_reasons_with_low_effort_so_long_answers_fit():
+    deepseek = next(e for e in DEFAULT_ENTRIES if e.id == "deepseek")
+    assert deepseek.reasoning_effort == "low"
+    assert next(e for e in DEFAULT_ENTRIES if e.id == "claude-haiku").reasoning_effort is None
+
+
+def test_studio_models_reasoning_effort():
+    raw = json.dumps([{"id": "x", "label": "X", "provider": "openrouter", "model": "a/b", "reasoning_effort": "high"},
+                      {"id": "y", "label": "Y", "provider": "openrouter", "model": "c/d"}])
+    assert [e.reasoning_effort for e in load_entries(raw)] == ["high", None]
+    bad = json.dumps([{"id": "x", "label": "X", "provider": "openrouter", "model": "a/b", "reasoning_effort": "max"}])
+    with pytest.raises(ValueError, match="reasoning_effort"):
+        load_entries(bad)
