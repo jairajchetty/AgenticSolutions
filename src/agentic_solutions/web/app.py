@@ -217,6 +217,23 @@ async def _open_ontology(settings: Settings, stack: AsyncExitStack, app: FastAPI
         InProcessMcpClient(build_ontology_server(store), unavailable=ONTOLOGY_UNAVAILABLE))
 
 
+async def _open_travel(stack: AsyncExitStack, app: FastAPI):
+    """The travel MCP server, in-process, for the app's lifetime. If it cannot open, the
+    Studio still starts and the travel tools say the service is unavailable."""
+    from agentic_solutions.mcp_servers.travel.server import TRAVEL_UNAVAILABLE, build_server as build_travel_server
+    from agentic_solutions.mcp_servers.travel.store import TravelStore
+
+    try:
+        store = TravelStore()
+        client = await stack.enter_async_context(
+            InProcessMcpClient(build_travel_server(store), unavailable=TRAVEL_UNAVAILABLE))
+    except Exception:
+        log.exception("The travel service could not open; the travel demo will report it as unavailable.")
+        return UnavailableClient(TRAVEL_UNAVAILABLE)
+    app.state.travel_store = store
+    return client
+
+
 # The page and its files are revalidated on every load (the ETag makes that cheap).
 # Without this a browser may reuse an old app.js for hours; after an update that
 # changes another module's exports, the stale file fails to import and the page
@@ -451,6 +468,7 @@ def create_app(settings: Settings | None = None, *, checkpointer=None, guard=Non
             erp_client, erp_secret = await _open_erp(settings, stack, app, erp)
             library_client = await _open_library(settings, stack, app)
             ontology_client = await _open_ontology(settings, stack, app)
+            travel_client = await _open_travel(stack, app)
             threat_guard = guard if guard is not None else _build_guard()
             entries = load_entries(settings.studio_models)  # a bad STUDIO_MODELS fails startup here
             for entry in listed_entries(entries, os.environ):
@@ -464,7 +482,7 @@ def create_app(settings: Settings | None = None, *, checkpointer=None, guard=Non
                 # Every graph, offline or live, shares these.
                 return BuildContext(llm_factory, saver, threat_guard, erp=erp_client, issue_token=issue_token,
                                     auto_limit_zar=settings.erp_auto_approve_limit_zar, library=library_client,
-                                    ontology=ontology_client)
+                                    ontology=ontology_client, travel=travel_client)
 
             graphs = {
                 (pid, OFFLINE.id): spec.build(build_context(offline_factory(pid, settings.offline_latency_scale)))
@@ -517,6 +535,7 @@ def create_app(settings: Settings | None = None, *, checkpointer=None, guard=Non
             "explanation_md": spec.explanation_path.read_text(encoding="utf-8"),
             "topology": request.app.state.topologies[spec.id],
             "overview": spec.overview,
+            "lanes": list(spec.lanes),
         }
 
     @app.get("/api/patterns/{pattern_id}/overview")
@@ -577,6 +596,7 @@ def create_app(settings: Settings | None = None, *, checkpointer=None, guard=Non
             last = None
             async for event in run_events(graph, spec.start_input(), _config(record.id, record.session_id),
                                           thread_id=record.id, resumed=False,
+                                          timeout_s=spec.timeout_s,
                                           **_model_kwargs(request.app, model_id)):
                 last = event
             if last is None or last.get("status") != "paused":
@@ -631,7 +651,9 @@ def create_app(settings: Settings | None = None, *, checkpointer=None, guard=Non
                 graph, graph_input, config,
                 thread_id=record.id,
                 resumed=chat,  # a chat thread was primed to a pause; a trigger starts fresh
-                output=spec.output, **_model_kwargs(request.app, record.mode))
+                output=spec.output, timeout_s=spec.timeout_s,
+                edges={(e["source"], e["target"]) for e in request.app.state.topologies[spec.id]["edges"]},
+                **_model_kwargs(request.app, record.mode))
             try:
                 async for event in events:
                     if event["type"] == "run_finished":

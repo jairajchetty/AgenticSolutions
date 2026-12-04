@@ -159,3 +159,138 @@ async def test_refusal_after_streamed_text_finishes_with_the_declined_reply():
     assert streamed.startswith("partial secret ")                     # what the bubble showed while streaming
     finished = next(e for e in ev if e["type"] == "node_finished" and e["node"] == "answer")
     assert [m["content"] for m in finished["update"]["messages"]] == [DECLINED]
+
+
+# --- parallel graphs, custom events, tool results ---
+
+from pathlib import Path
+from typing import Annotated
+from typing_extensions import TypedDict
+from langgraph.config import get_stream_writer
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.message import add_messages
+from langgraph.types import Command
+from agentic_solutions.common.mcp_client import InProcessMcpClient
+from agentic_solutions.mcp_servers.ontology.graph import OntologyStore
+from agentic_solutions.mcp_servers.ontology.server import build_server
+
+_EDGES = {("__start__", "a"), ("a", "b"), ("a", "c"), ("b", "d"), ("c", "d")}
+
+
+class _S(TypedDict):
+    messages: Annotated[list, add_messages]
+
+
+def _parallel_graph():
+    def a(_s):
+        return Command(goto=["b", "c"])
+
+    def b(_s):
+        w = get_stream_writer()
+        w({"type": "lane", "agent": "b", "status": "done"})
+        w({"type": "other"})
+        return {}
+
+    g = StateGraph(_S)
+    g.add_node("a", a, destinations=("b", "c"))
+    g.add_node("b", b)
+    g.add_node("c", lambda _s: {})
+    g.add_node("d", lambda _s: {})
+    g.add_edge(START, "a")
+    g.add_edge("b", "d")
+    g.add_edge("c", "d")
+    g.add_edge("d", END)
+    return g.compile()
+
+
+async def _run_parallel():
+    return [e async for e in run_events(_parallel_graph(), {"messages": []}, {}, thread_id="p",
+                                        mode="offline", resumed=False, edges=_EDGES)]
+
+
+@pytest.mark.anyio
+async def test_parallel_edges_follow_the_topology():
+    ev = await _run_parallel()
+    pairs = [(e["source"], e["target"]) for e in ev if e["type"] == "edge"]
+    assert pairs[:3] == [("__start__", "a"), ("a", "b"), ("a", "c")] or \
+        set(pairs[:3]) == {("__start__", "a"), ("a", "b"), ("a", "c")}
+    rest = [p for p in pairs if p not in {("__start__", "a"), ("a", "b"), ("a", "c")}]
+    assert rest and set(rest) <= {("b", "d"), ("c", "d"), ("d", "__end__")}
+    assert ("b", "c") not in pairs and ("c", "b") not in pairs
+    assert any(p in rest for p in [("b", "d"), ("c", "d")])
+
+
+@pytest.mark.anyio
+async def test_custom_events_are_forwarded():
+    ev = await _run_parallel()
+    lanes = [e for e in ev if e["type"] == "lane"]
+    assert len(lanes) == 1 and lanes[0]["agent"] == "b"
+    assert not [e for e in ev if e["type"] == "other"]
+
+
+@pytest.mark.anyio
+async def test_tool_result_names_its_node():
+    from agentic_solutions.web.registry import PATTERNS as P
+    store = OntologyStore(Path("src/agentic_solutions/mcp_servers/ontology/ontologies/enterprise.ttl"))
+    store.refresh()
+    async with InProcessMcpClient(build_server(store), unavailable="Error: unavailable") as client:
+        spec = P["knowledge_graph"]
+        graph = spec.build(BuildContext(offline_factory("knowledge_graph", 0), InMemorySaver(), make_guard(),
+                                        ontology=client))
+        cfg = {"configurable": {"thread_id": "kg"}}
+        await graph.ainvoke(spec.start_input(), cfg)
+        ev = [e async for e in run_events(graph, Command(resume=spec.samples[0]), cfg, thread_id="kg",
+                                          mode="offline", resumed=True)]
+    results = [e for e in ev if e["type"] == "tool_result"]
+    assert results and all(e.get("node") for e in results)
+
+
+@pytest.mark.anyio
+async def test_existing_sequences_unchanged():
+    spec = PATTERNS["qa"]
+    graph = spec.build(BuildContext(offline_factory("qa", 0), InMemorySaver(), make_guard()))
+    edges = {(e["source"], e["target"]) for e in _qa_topology(graph)["edges"]}
+    ev = [e async for e in run_events(graph, spec.make_input(spec.samples[0]), {"configurable": {"thread_id": "q"}},
+                                      thread_id="q", mode="offline", resumed=False, output=spec.output,
+                                      edges=edges)]
+    assert types(ev) == ["run_started", "edge", "node_started", "node_finished", "edge", "run_finished"]
+    assert [(e["source"], e["target"]) for e in ev if e["type"] == "edge"] == [("__start__", "answer"), ("answer", "__end__")]
+
+
+def _qa_topology(graph):
+    from agentic_solutions.web.registry import pattern_topology
+    return pattern_topology(PATTERNS["qa"], graph, 0)
+
+
+def _two_branch_graph():
+    """START -> a; a fans out to b and c; b -> d; c -> e; d and e -> f. d and e start in the same step,
+    after both b and c have finished, so "the last node to finish" is the wrong source for one of them."""
+    g = StateGraph(_S)
+    g.add_node("a", lambda _s: Command(goto=["b", "c"]), destinations=("b", "c"))
+    for name in "bcdef":
+        g.add_node(name, lambda _s: {})
+    g.add_edge(START, "a")
+    g.add_edge("b", "d")
+    g.add_edge("c", "e")
+    g.add_edge("d", "f")
+    g.add_edge("e", "f")
+    g.add_edge("f", END)
+    return g.compile()
+
+
+async def _two_branch_edges(edges):
+    graph = _two_branch_graph()
+    ev = [e async for e in run_events(graph, {"messages": []}, {}, thread_id="u", mode="offline",
+                                      resumed=False, edges=edges)]
+    return [(e["source"], e["target"]) for e in ev if e["type"] == "edge"]
+
+
+@pytest.mark.anyio
+async def test_parallel_branches_draw_only_topology_edges():
+    from agentic_solutions.web.topology import graph_topology
+
+    topology = {(e["source"], e["target"]) for e in graph_topology(_two_branch_graph())["edges"]}
+    pairs = await _two_branch_edges(topology)
+    assert set(pairs) <= topology, set(pairs) - topology  # never ("c", "d") or ("b", "e")
+    assert {("b", "d"), ("c", "e")} <= set(pairs)
+    assert [s for s, t in pairs if t == "f"] in (["d"], ["e"])

@@ -16,7 +16,7 @@ def sse(resp):
 
 
 def test_catalog_and_detail(client):
-    assert [p["id"] for p in client.get("/api/patterns").json()] == ["qa", "chat_loop", "guardrail", "approval", "rag", "knowledge_graph"]
+    assert [p["id"] for p in client.get("/api/patterns").json()] == ["qa", "chat_loop", "guardrail", "approval", "rag", "knowledge_graph", "swarm"]
     d = client.get("/api/patterns/guardrail").json()
     assert d["mode"] == "chat" and "## What it is" in d["explanation_md"] and d["topology"]["nodes"]
     assert client.get("/api/patterns/nope").status_code == 404
@@ -229,3 +229,7 @@ def test_studio_starts_when_the_library_cannot_open(monkeypatch, tmp_path):  # r
     with TestClient(create_app(settings, checkpointer=InMemorySaver(), guard=make_guard())) as c:
         assert "rag" in [p["id"] for p in c.get("/api/patterns").json()]
         assert c.get("/api/patterns/guardrail").status_code == 200
+
+
+def test_pattern_detail_has_lanes(client):
+    assert client.get("/api/patterns/qa").json()["lanes"] == []
