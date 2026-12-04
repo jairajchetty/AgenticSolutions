@@ -162,6 +162,27 @@ async def test_researcher_keeps_first_option_when_model_submits_nothing():
     assert hotel["summary"]
 
 
+async def test_empty_last_search_keeps_earlier_results_and_the_choice():
+    camps_bay = STORE.search_restaurants(area="Camps Bay")["restaurants"]
+    pick = camps_bay[0]
+    model = RecordingModel({
+        "intake": [call("set_brief", BRIEF)],
+        "restaurants": [AIMessage("", tool_calls=[
+                            {"name": "search_restaurants", "args": {"area": "Camps Bay"}, "id": "r1"},
+                            {"name": "search_restaurants", "args": {"area": "V&A Waterfront"}, "id": "r2"}]),
+                        call("submit", {"option_ids": [pick["id"]], "summary": "Seafood in Camps Bay"}, "r3")],
+    })
+    g, cfg = await start(model)
+    await g.ainvoke(Command(resume="Go"), cfg)
+    values = (await g.aget_state(cfg)).values
+    assert STORE.search_restaurants(area="V&A Waterfront")["restaurants"] == []
+    assert values["restaurants"]["chosen"] == [pick]
+    assert values["restaurants"]["options"] == camps_bay
+    assert values["restaurants"]["summary"] == "Seafood in Camps Bay"
+    log = [e for e in values["lane_log"] if e["agent"] == "restaurants"]
+    assert log[-1]["status"] == "done"
+
+
 async def test_lane_events():
     model = RecordingModel({"intake": [call("set_brief", BRIEF)]})
     g, cfg = await start(model)
