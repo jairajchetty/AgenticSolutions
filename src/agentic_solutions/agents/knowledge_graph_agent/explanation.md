@@ -57,7 +57,7 @@ Flow:
 - **Reasoner** → `owlrl`, applying the ontology's OWL 2 RL rules (inverse, transitive and sub-properties, property chains). Facts are marked stated in the file or inferred.
 - **Entity linker** → the `find_entities` and `describe_entity` tools: match a name or label to an entity in the ontology.
 - **Graph query** → the `query` tool (read-only SPARQL over the inferred facts) and `explain`, which shows the stated facts and rules behind an inferred one.
-- **Agent** → `agent`: the model. It reads the schema with `describe_schema` first, maps the question to the ontology's own properties, and answers in a few sentences with a "Facts:" list.
+- **Agent** → `agent`: the model. It reads the schema with `describe_schema` first, maps the question to the ontology's own properties, and answers in a few sentences with a "Facts:" list. The graph is its only source of facts about the organisation. Where judgement helps, such as how risky a change usually is, it adds a separate "Assessment:" of general guidance, which it never presents as graph facts.
 - **Tools** → `tools`: runs the model's calls on the ontology server over MCP.
 - **Between questions** → `ask`: waits for your next message.
 - **Graph writer** → not implemented: every tool is read-only. `validate` checks the data against the ontology's SHACL shapes instead.

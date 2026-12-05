@@ -159,7 +159,7 @@ categories:
           
           Knowledge graphs may be implemented using RDF triples, property graph databases such as Neo4j, or a combination of both. An ontology provides the semantic model by defining entity types, relationship types, properties, constraints, and inference rules.
           
-          In this sample implementation, the agent answers questions about the relationships between servers, databases, database tables, applications, business processes and business units through the knowledge graph.
+          In this sample implementation, the agent answers questions about the relationships between servers, databases, database tables, applications, business processes and business units through the knowledge graph. It states the facts it found in the graph, then adds a clearly separated assessment from general engineering judgement, such as how risky a change usually is.
 
           [diagram 1]
         use_case_diagrams: [knowledge-graph-architecture.svg]

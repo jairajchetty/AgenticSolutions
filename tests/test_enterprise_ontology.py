@@ -91,3 +91,24 @@ def test_loads_fast():
     s = OntologyStore(PATH)
     s.refresh()
     assert time.monotonic() - started < 2.0 and s.status["reasoning"] == "owl2rl"
+
+
+def test_a_table_is_used_by_the_applications_its_database_supports(store):
+    apps = {r["a"] for r in rows(store, "SELECT ?a WHERE { ex:CRM_ACCOUNTS ex:usedByApplication ?a }")}
+    assert apps == {"ex:CRM"}, apps
+    procs = {r["p"] for r in rows(store, "SELECT DISTINCT ?p WHERE { ex:CRM_ACCOUNTS ex:impactsProcess ?p }")}
+    assert {"ex:OrderToCash", "ex:CustomerSupport"} <= procs, procs
+    units = {r["u"] for r in rows(store, "SELECT DISTINCT ?u WHERE { ex:CRM_ACCOUNTS ex:impactsBusinessUnit ?u }")}
+    assert "ex:SalesBU" in units, units
+
+
+def test_every_table_in_a_supporting_database_reaches_an_application(store):
+    orphans = rows(store, "SELECT ?t WHERE { ?t a ex:Table ; ex:belongsToDatabase ?d . "
+                          "?d ex:supportsApplication ?a . FILTER NOT EXISTS { ?t ex:usedByApplication ?x } }")
+    assert orphans == []
+
+
+def test_explain_names_the_table_rule(store):
+    e = store.explain("ex:CRM_ACCOUNTS", "ex:usedByApplication", "ex:CRM")
+    assert e["holds"] and e["inferred"]
+    assert any("belongsToDatabase" in a and "supportsApplication" in a for a in e.get("axioms", [])), e

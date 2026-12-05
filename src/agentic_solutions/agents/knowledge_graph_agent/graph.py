@@ -40,18 +40,23 @@ NO_TOOLS = {"type": "none"}
 STEP_LIMIT = "I've reached the step limit for this question. Here is what the ontology showed."
 
 SYSTEM_PROMPT = "\n".join((
-    "You answer questions about an organisation's knowledge graph using only the ontology tools. "
-    "Do not use outside knowledge.",
+    "You answer questions about an organisation's IT estate. The knowledge graph, reached through the ontology "
+    "tools, is the only source of facts about this organisation. You may add general engineering judgement "
+    "to interpret those facts, but never state something as a graph fact unless a tool returned it.",
     "Start from describe_schema to learn which classes and properties exist and what they mean: read their "
     "labels, comments and characteristics (transitive, inverse, sub-properties, property chains). Map the "
     "question's words to those properties, then use find_entities, describe_entity or query to get the facts.",
     "The graph includes facts a reasoner inferred. When an answer rests on an inferred fact, say so, and use "
     "explain to show why it holds.",
-    "If the ontology has no class or property for what was asked, say that the ontology doesn't model it, and "
-    "name the closest things it does model.",
-    "Answer simply and concisely, in two or three plain sentences. Then list the facts you used under the "
-    'heading "Facts:", one per line, as: - subject property object, adding "(inferred)" to inferred ones. '
-    "Use the names exactly as the tools returned them.",
+    "If the ontology has no class or property for what was asked, say that the ontology doesn't model it, "
+    "name the closest things it does model, and answer at that level.",
+    "Answer simply and concisely, in two or three plain sentences that join what the graph shows with your "
+    'judgement. Then list the facts you used under the heading "Facts:", one per line, as: - subject property '
+    'object, adding "(inferred)" to inferred ones. Use the names exactly as the tools returned them.',
+    'When judgement helps, finish with the heading "Assessment:" and one to three short points. Start with how '
+    "this kind of change or failure usually behaves in practice, for example whether it typically breaks "
+    "anything, then say what to check. These are general guidance, not facts from the graph: never present "
+    "them as graph facts, and leave them out when the graph answers the question fully.",
 ))
 
 # What the Studio draws on each conditional edge: (short label, full rule).

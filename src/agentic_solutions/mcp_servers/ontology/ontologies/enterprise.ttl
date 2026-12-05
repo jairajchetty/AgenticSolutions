@@ -175,6 +175,11 @@ ex:usedByApplication a owl:ObjectProperty ;
 ex:usesTable a owl:ObjectProperty ;
     rdfs:label "uses table"@en .
 
+# A table is used by the applications its database supports, so a table change
+# reaches them without a hand-written link per table. Links stated per table
+# (shared master data used from another database) still add to these.
+ex:usedByApplication owl:propertyChainAxiom ( ex:belongsToDatabase ex:supportsApplication ) .
+
 # Deliberately NOT a sub-property of ex:supports: supports has range ITAsset, which
 # would make every process an IT asset. Processes are reached via ex:impactsProcess.
 ex:supportsProcess a owl:ObjectProperty ;
