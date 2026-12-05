@@ -113,3 +113,11 @@ async def test_failed_schema_read_is_retried_next_question():  # review minor 8,
     await g.ainvoke(Command(resume="First?"), cfg)
     await g.ainvoke(Command(resume="Second?"), cfg)
     assert model.choices[0] == SCHEMA_TOOL and model.choices[2] == SCHEMA_TOOL
+
+
+def test_prompt_adds_labelled_judgement_after_the_graph_facts():
+    from agentic_solutions.agents.knowledge_graph_agent.graph import SYSTEM_PROMPT
+    assert "Do not use outside knowledge" not in SYSTEM_PROMPT
+    assert "Assessment:" in SYSTEM_PROMPT and "Facts:" in SYSTEM_PROMPT
+    assert SYSTEM_PROMPT.index("Facts:") < SYSTEM_PROMPT.index("Assessment:")
+    assert "never state" in SYSTEM_PROMPT and "graph fact" in SYSTEM_PROMPT
