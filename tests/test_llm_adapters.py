@@ -139,3 +139,87 @@ def test_openrouter_reasoning_effort_is_sent_only_when_set(monkeypatch):
     assert body["provider"]["require_parameters"] is True
     plain = make_model(ROUTER, Settings())._get_request_payload([HumanMessage("hi")])["extra_body"]
     assert "reasoning" not in plain
+
+
+DSML = ('<｜DSML｜ calls>\n<｜DSML｜ invoke name="query">\n<｜DSML｜ parameter name="sparql" string="true">'
+        'SELECT ?s WHERE { ?s ?p ?o }</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls>')
+
+
+GARBLED = "<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"query\">"  # cut off: no readable call
+
+
+def _queue_replies(monkeypatch, replies):
+    """Answer ChatOpenAI calls from a queue, without the network; returns the call log."""
+    from langchain_openai import ChatOpenAI
+    calls = []
+
+    async def fake_ainvoke(self, input, config=None, **kwargs):
+        calls.append(kwargs)
+        return replies.pop(0)
+
+    def fake_invoke(self, input, config=None, **kwargs):
+        calls.append(kwargs)
+        return replies.pop(0)
+
+    monkeypatch.setattr(ChatOpenAI, "ainvoke", fake_ainvoke)
+    monkeypatch.setattr(ChatOpenAI, "invoke", fake_invoke)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "dummy-key")
+    return calls
+
+
+def _usage(n):
+    return {"input_tokens": n, "output_tokens": n, "total_tokens": 2 * n}
+
+
+@pytest.mark.anyio
+async def test_leaked_tool_markup_is_retried(monkeypatch):
+    good = AIMessage("", tool_calls=[{"name": "ping", "args": {}, "id": "p1"}], usage_metadata=_usage(5))
+    calls = _queue_replies(monkeypatch, [AIMessage(GARBLED, usage_metadata=_usage(10)), good])
+    reply = await make_model(ROUTER, Settings()).bind_tools([ping]).ainvoke([HumanMessage("hi")])
+    assert reply.tool_calls and reply.tool_calls[0]["name"] == "ping"
+    assert len(calls) == 2 and "tools" in calls[1]          # the retry keeps the bound tools
+    assert reply.usage_metadata["total_tokens"] == 30       # the failed attempt's tokens still count
+
+
+@pytest.mark.anyio
+async def test_markup_every_time_becomes_a_plain_message(monkeypatch):
+    calls = _queue_replies(monkeypatch, [AIMessage(GARBLED, usage_metadata=_usage(1)) for _ in range(3)])
+    reply = await make_model(ROUTER, Settings()).ainvoke([HumanMessage("hi")])
+    assert len(calls) == 3
+    assert reply.content == llm_mod.MALFORMED and "DSML" not in reply.content
+    assert reply.usage_metadata["total_tokens"] == 6
+
+
+@pytest.mark.anyio
+async def test_normal_replies_pass_straight_through(monkeypatch):
+    plain = AIMessage("Order to Cash.")
+    calls = _queue_replies(monkeypatch, [plain])
+    assert await make_model(ROUTER, Settings()).ainvoke([HumanMessage("hi")]) is plain
+    assert len(calls) == 1
+
+
+def test_sync_invoke_retries_too(monkeypatch):
+    _queue_replies(monkeypatch, [AIMessage(GARBLED), AIMessage("Done.")])
+    assert make_model(ROUTER, Settings()).invoke([HumanMessage("hi")]).content == "Done."
+
+
+def test_markup_is_read_as_the_tool_calls_it_spells():
+    two = ('Let me look.\n<｜DSML｜ calls>\n<｜DSML｜ invoke name="describe_entity">\n'
+           '<｜DSML｜ parameter name="entity" string="true">ex:SalesBU</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n'
+           '<｜DSML｜ invoke name="find_entities">\n<｜DSML｜ parameter name="text" string="true">CRM</｜DSML｜ parameter>\n'
+           '<｜DSML｜ parameter name="limit" string="false">5</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls>')
+    msg = llm_mod.tool_calls_from_markup(AIMessage(two, usage_metadata=_usage(3)))
+    assert [(c["name"], c["args"]) for c in msg.tool_calls] == [
+        ("describe_entity", {"entity": "ex:SalesBU"}), ("find_entities", {"text": "CRM", "limit": 5})]
+    assert all(c["id"] for c in msg.tool_calls) and len({c["id"] for c in msg.tool_calls}) == 2
+    assert msg.content == "Let me look." and msg.usage_metadata["total_tokens"] == 6
+    assert llm_mod.tool_calls_from_markup(AIMessage("<｜DSML｜ calls> garbled")) is None
+
+
+@pytest.mark.anyio
+async def test_readable_markup_needs_no_retry(monkeypatch):
+    calls = _queue_replies(monkeypatch, [AIMessage(DSML)])
+    reply = await make_model(ROUTER, Settings()).ainvoke([HumanMessage("hi")])
+    assert len(calls) == 1
+    assert reply.tool_calls[0]["name"] == "query" and reply.tool_calls[0]["args"] == {
+        "sparql": "SELECT ?s WHERE { ?s ?p ?o }"}
