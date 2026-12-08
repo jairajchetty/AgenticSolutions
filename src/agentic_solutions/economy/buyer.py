@@ -66,8 +66,11 @@ class Buyer:
         self.wallet = wallet
         self.simulated = simulated
 
-    async def _quote(self, ticker: str) -> tuple[Quote | None, str | None, httpx.Response]:
-        resp = await self.http.get(self.seller_url, params={"ticker": ticker})
+    async def _quote(self, ticker: str) -> tuple[Quote | None, str | None, httpx.Response | None]:
+        try:
+            resp = await self.http.get(self.seller_url, params={"ticker": ticker})
+        except httpx.HTTPError:
+            return None, "The service did not answer.", None
         if resp.status_code != 402:
             return None, f"The service answered {resp.status_code} instead of a price.", resp
         header = resp.headers.get("PAYMENT-REQUIRED")
@@ -82,7 +85,7 @@ class Buyer:
         _seq(emit, "tools", "seller", f"GET company-facts?ticker={ticker}", "call")
         quote, error, resp = await self._quote(ticker)
         if quote is None:
-            _seq(emit, "seller", "tools", str(resp.status_code), "return")
+            _seq(emit, "seller", "tools", str(resp.status_code) if resp else "network error", "return")
             return {"error": error}
         req = quote.requirements[0]
         network = "Base Sepolia" if req.network == "eip155:84532" else req.network
@@ -145,11 +148,20 @@ class Buyer:
 
         _seq(emit, "tools", "seller", "GET … + PAYMENT-SIGNATURE", "call",
              "PAYMENT-SIGNATURE (decoded):\n" + _pretty(_scrub(payload)))
-        resp = await self.http.get(
-            self.seller_url,
-            params={"ticker": ticker},
-            headers={"PAYMENT-SIGNATURE": encode_payment_signature(payload)},
-        )
+        try:
+            resp = await self.http.get(
+                self.seller_url,
+                params={"ticker": ticker},
+                headers={"PAYMENT-SIGNATURE": encode_payment_signature(payload)},
+            )
+        except httpx.HTTPError:
+            # The facilitator may already have settled, so the outcome is unknown.
+            _seq(emit, "seller", "tools", "no answer (network error)", "return")
+            return result(
+                "failed",
+                "The service did not answer. The payment may have been taken; "
+                "check the wallet balance.",
+            )
         header = resp.headers.get("PAYMENT-RESPONSE")
         settlement = None
         if resp.status_code == 200 and header is not None:

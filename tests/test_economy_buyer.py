@@ -182,3 +182,40 @@ async def test_events_never_contain_key_or_signature(tmp_path):
     assert "<signature>" in text
     blob = base64.b64encode(signatures[0].encode()).decode().lower()
     assert blob not in text
+
+
+def erroring(on_paid: bool):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "payment-signature" in request.headers:
+            if on_paid:
+                raise httpx.ReadTimeout("timed out", request=request)
+        elif not on_paid:
+            raise httpx.ConnectError("refused http://secret.example/x", request=request)
+        return httpx.Response(402, headers={"PAYMENT-REQUIRED": PAYMENT_REQUIRED}, json={})
+
+    return httpx.MockTransport(handler)
+
+
+async def test_unpaid_transport_error_is_handled(tmp_path):
+    buyer, wallet, _ = make(tmp_path, erroring(on_paid=False), simulated=False)
+    events = []
+    price = await buyer.get_price("MSFT", events.append)
+    assert "error" in price and "secret.example" not in json.dumps([price, events])
+    res = await buyer.buy("MSFT", 0.01, 0, "t1", events.append)
+    assert res["status"] == "failed" and "No payment was taken." in res["message"]
+    assert "secret.example" not in json.dumps([res, events])
+
+
+async def test_paid_transport_error_is_unconfirmed(tmp_path):
+    buyer, wallet, _ = make(tmp_path, erroring(on_paid=True), simulated=False)
+    events = []
+    res = await buyer.buy("MSFT", 0.01, 0, "t1", events.append)
+    assert res["status"] == "failed" and res["payment"] is None and res["facts"] is None
+    assert res["message"] == (
+        "The service did not answer. The payment may have been taken; check the wallet balance."
+    )
+    assert "No payment was taken" not in res["message"]
+    assert events[-1]["type"] == "seq" and events[-1]["label"] == "no answer (network error)"
+    assert (events[-1]["from"], events[-1]["to"]) == ("seller", "tools")
+    assert all(e["type"] == "seq" for e in events)
+    assert wallet.ledger.spent_today_usd(False) == 0
