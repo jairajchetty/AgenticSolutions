@@ -39,6 +39,9 @@ export const getSession = () => request("/api/session");
 // `model` is a menu id; leave it out for the default (Offline).
 export const createThread = (patternId, { model } = {}) =>
   request(`/api/patterns/${encodeURIComponent(patternId)}/threads`, postJson(model ? { model } : {}));
+// The paid-research wallet for a model's mode: "offline" or "live".
+export const getWallet = (patternId, mode) =>
+  request(`/api/patterns/${encodeURIComponent(patternId)}/wallet?mode=${encodeURIComponent(mode)}`);
 export const getState = (threadId) =>
   request(`/api/threads/${encodeURIComponent(threadId)}/state`);
 
