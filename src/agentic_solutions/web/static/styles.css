@@ -631,6 +631,7 @@ h3 {
   overflow-y: auto;
   background: var(--paper);
 }
+.seq-strip { position: sticky; top: 0; z-index: 1; background: var(--paper); }
 .seq-svg { display: block; width: 100%; height: auto; font-family: var(--font-ui); }
 .seq-lifeline { stroke: var(--rule-strong); stroke-width: 1; stroke-dasharray: 4 4; }
 .seq-head { fill: var(--paper-sunk); stroke: var(--rule-strong); stroke-width: 1.5; }

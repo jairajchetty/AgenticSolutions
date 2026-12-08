@@ -50,6 +50,13 @@ function wrap(text, width) {
   return lines.length ? lines : [""];
 }
 
+// Text that fits a span: cut with an ellipsis (the full text stays in the row's hover title).
+export function fit(text, span, charWidth) {
+  const max = Math.max(4, Math.floor(span / charWidth));
+  const t = String(text);
+  return t.length <= max ? t : `${t.slice(0, max - 1)}…`;
+}
+
 function el(name, attrs = {}, text) {
   const node = document.createElementNS(SVG, name);
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
@@ -79,7 +86,7 @@ export function createSequence(container, lifelines) {
         continue;
       }
       const g = el("g", { class: `seq-row seq-${row.kind}` });
-      if (row.detail) g.append(el("title", {}, row.detail));
+      g.append(el("title", {}, row.detail || row.label));
       const x1 = xs[row.from] ?? MARGIN;
       const x2 = xs[row.to] ?? MARGIN;
       if (row.kind === "reported" && !inReported) {
@@ -106,16 +113,24 @@ export function createSequence(container, lifelines) {
           x1, y1: y, x2: x2 - dir * 4, y2: y,
           "marker-end": row.kind === "return" ? "url(#seq-ar)" : "url(#seq-ah)",
         }));
-        g.append(el("text", { class: row.kind === "return" ? "seq-ret-text" : "seq-label", x: (x1 + x2) / 2, y: y - 6, "text-anchor": "middle" }, row.label));
+        const small = row.kind === "return";
+        // The step number sits at the arrow's left end: keep the label clear of it and of the next column.
+        const room = Math.abs(x2 - x1) - 44;
+        g.append(el("text", { class: small ? "seq-ret-text" : "seq-label", x: (x1 + x2) / 2 + (dir > 0 ? 8 : 0), y: y - 6, "text-anchor": "middle" },
+          fit(row.label, room, small ? 5.4 : 6.2)));
         y += ROW_H;
       }
       body.append(g);
     }
     const height = Math.max(y + 12, 260);
 
-    const svg = el("svg", { viewBox: `0 0 ${WIDTH} ${height}`, class: "seq-svg", role: "img",
-                            "aria-label": "Sequence diagram of the calls in this run" });
-    svg.setAttribute("preserveAspectRatio", "xMidYMin meet");
+    const top = HEAD_H + 20;  // the headers live in their own sticky strip, so they stay in view
+    const make = (viewBox, cls) => {
+      const svg = el("svg", { viewBox, class: cls, role: "img", "aria-label": "Sequence diagram of the calls in this run" });
+      svg.setAttribute("preserveAspectRatio", "xMidYMin meet");
+      return svg;
+    };
+    const svg = make(`0 ${top} ${WIDTH} ${height - top}`, "seq-svg");
     const defs = el("defs");
     for (const [id, cls] of [["seq-ah", "seq-head-solid"], ["seq-ar", "seq-head-soft"]]) {
       const m = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" });
@@ -123,15 +138,18 @@ export function createSequence(container, lifelines) {
       defs.append(m);
     }
     svg.append(defs);
+    const strip = make(`0 0 ${WIDTH} ${top}`, "seq-svg seq-strip");
+    strip.setAttribute("aria-hidden", "true");
     for (const [id, label] of lifelines) {
       const x = xs[id];
-      svg.append(el("line", { class: "seq-lifeline", x1: x, y1: HEAD_H + 10, x2: x, y2: height }));
-      svg.append(el("rect", { class: `seq-head seq-head-${id}`, x: x - 60, y: 10, width: 120, height: HEAD_H, rx: 5 }));
-      svg.append(el("text", { class: "seq-head-name", x, y: 30, "text-anchor": "middle" }, label));
-      if (SUBTITLES[id]) svg.append(el("text", { class: "seq-head-sub", x, y: 46, "text-anchor": "middle" }, SUBTITLES[id]));
+      svg.append(el("line", { class: "seq-lifeline", x1: x, y1: top, x2: x, y2: height }));
+      strip.append(el("line", { class: "seq-lifeline", x1: x, y1: HEAD_H + 10, x2: x, y2: top }));
+      strip.append(el("rect", { class: `seq-head seq-head-${id}`, x: x - 60, y: 10, width: 120, height: HEAD_H, rx: 5 }));
+      strip.append(el("text", { class: "seq-head-name", x, y: 30, "text-anchor": "middle" }, label));
+      if (SUBTITLES[id]) strip.append(el("text", { class: "seq-head-sub", x, y: 46, "text-anchor": "middle" }, SUBTITLES[id]));
     }
     svg.append(body);
-    container.replaceChildren(svg);
+    container.replaceChildren(strip, svg);
     container.scrollTop = container.scrollHeight;
   }
 

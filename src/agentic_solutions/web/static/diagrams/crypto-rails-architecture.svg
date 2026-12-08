@@ -38,7 +38,7 @@
   <text class="name" x="520" y="38" text-anchor="middle">Wallet</text>
   <text class="sub" x="520" y="58" text-anchor="middle">checks, then signs</text>
   <rect class="policy" x="424" y="72" width="192" height="164" rx="4"/>
-  <text class="sub" x="436" y="94" font-weight="600">POLICY, BEFORE ANY SIGNATURE</text>
+  <text class="sub" x="436" y="94" font-weight="600">POLICY, BEFORE SIGNING</text>
   <text class="sub" x="436" y="120">1. Base Sepolia and USDC only</text>
   <text class="sub" x="436" y="142">2. Within the agent's limit</text>
   <text class="sub" x="436" y="164">3. Within the per-call limit</text>

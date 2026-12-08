@@ -30,3 +30,9 @@ test("an event with no turn belongs to the turn before it", () => {
   const rows = sequenceRows([ev("a", 2), { ...ev("b"), turn: undefined }]);
   assert.deepEqual(rows.map((r) => r.n), [1, 2]);
 });
+
+test("fit cuts long text with an ellipsis and keeps short text", async () => {
+  const { fit } = await import("../../src/agentic_solutions/web/static/sequence.js");
+  assert.equal(fit("short", 100, 6), "short");
+  assert.equal(fit("a".repeat(40), 60, 6), `${"a".repeat(9)}…`);
+});
