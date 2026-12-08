@@ -17,6 +17,16 @@ export function walletLines(payments) {
   });
 }
 
+// Latest-wins guard for async fetches: `next()` starts a request and returns a
+// function that says whether it is still the newest one.
+export function latestOnly() {
+  let current = 0;
+  return () => {
+    const mine = ++current;
+    return () => mine === current;
+  };
+}
+
 export function createWalletPanel(container) {
   let info = null;
   let payments = [];
@@ -33,12 +43,13 @@ export function createWalletPanel(container) {
 
   function render() {
     container.replaceChildren();
-    container.hidden = !info && !message;
-    if (message) {
-      add(container, "p", "wallet-message", message);
-      return;
-    }
-    if (!info) return;
+    container.hidden = !info && !message && !payments.length;
+    if (message) add(container, "p", "wallet-message", message);
+    if (info) renderInfo();
+    renderPayments();
+  }
+
+  function renderInfo() {
     const head = add(container, "div", "wallet-head");
     add(head, "span", "wallet-title", "Wallet");
     if (info.address) {
@@ -61,6 +72,9 @@ export function createWalletPanel(container) {
         `Policy: $${usd(policy.per_call)} per call · $${usd(policy.per_chat)} per chat · ` +
         `$${usd(policy.per_day)} per day. Used: $${usd(chat)} this chat, $${usd(info.spent_today_usdc)} today.`);
     }
+  }
+
+  function renderPayments() {
     if (payments.length) {
       const list = add(container, "ul", "wallet-lines");
       for (const line of walletLines(payments)) {
@@ -90,9 +104,9 @@ export function createWalletPanel(container) {
       render();
     },
     onEvent(evt) {
-      if (evt.type !== "wallet" || !info) return;
+      if (evt.type !== "wallet") return;
       balance = evt.balance_usdc ?? balance;
-      info = { ...info, spent_today_usdc: evt.spent_today_usdc ?? info.spent_today_usdc, policy: evt.policy ?? info.policy };
+      if (info) info = { ...info, spent_today_usdc: evt.spent_today_usdc ?? info.spent_today_usdc, policy: evt.policy ?? info.policy };
       payments = [...payments, { ticker: evt.ticker, amount_usd: evt.change_usdc, tx: evt.tx, simulated: evt.simulated }];
       render();
     },

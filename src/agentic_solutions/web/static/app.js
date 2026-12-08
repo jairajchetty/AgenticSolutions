@@ -19,7 +19,7 @@ import { buildHero, playHero } from "./hero.js";
 import { createGraph } from "./graph.js";
 import { createTrace } from "./trace.js";
 import { createSequence } from "./sequence.js";
-import { createWalletPanel } from "./wallet.js";
+import { createWalletPanel, latestOnly } from "./wallet.js";
 import { createConsole } from "./console.js";
 import { formatHash, parseHash } from "./router.js";
 import { OFFLINE_ID, badgeText, menuOptions, rememberedChoice } from "./models.js";
@@ -327,11 +327,16 @@ function storeChoice(id) {
 async function refreshWallet(b, model = chosenModel()) {
   if (!b.wallet) return;
   const mode = !model || model.id === OFFLINE_ID ? "offline" : "live";
+  if (mode === b.walletMode && b.walletShown) return;  // already showing (or fetching) this mode
+  b.walletMode = mode;
+  b.walletShown = true;
+  const current = b.walletReq();  // a slower earlier response must not overwrite a newer one
+  const fresh = () => b.token === benchToken && current();
   try {
     const info = await getWallet(b.pattern.id, mode);
-    if (b.token === benchToken) b.wallet.show(info);
+    if (fresh()) b.wallet.show(info);
   } catch {
-    if (b.token === benchToken) b.wallet.showMessage(mode === "live" ? "The live wallet isn't set up." : "The wallet isn't available.");
+    if (fresh()) b.wallet.showMessage(mode === "live" ? "The live wallet isn't set up." : "The wallet isn't available.");
   }
 }
 
@@ -743,6 +748,7 @@ async function openBench(pattern) {
     : createGraph($("trace-graph"), pattern.topology);
   if (pattern.trace_view === "sequence") {
     b.wallet = createWalletPanel($("trace-wallet"));
+    b.walletReq = latestOnly();
     refreshWallet(b);
   }
   b.trace = createTrace($("trace-timeline"), $("trace-state"), { onSelect: (node) => b.graph.highlight(node) });

@@ -23,3 +23,44 @@ test("amounts show three decimals", () => {
   assert.match(lines[0].text, /^−0\.010 /);
   assert.match(lines[1].text, /^−0\.003 /);
 });
+
+import { createWalletPanel, latestOnly } from "../../src/agentic_solutions/web/static/wallet.js";
+
+class Stub {
+  constructor(tag) { this.tag = tag; this.kids = []; this.textContent = ""; this.hidden = true; }
+  append(...k) { this.kids.push(...k); }
+  replaceChildren(...k) { this.kids = k; }
+  text() { return this.textContent + this.kids.map((k) => k.text()).join("|"); }
+}
+globalThis.document = { createElement: (t) => new Stub(t) };
+
+const EVT = { type: "wallet", ticker: "MSFT", change_usdc: -0.003, tx: TX, simulated: true, balance_usdc: 19.997 };
+
+test("only the newest request counts as current", () => {
+  const next = latestOnly();
+  const first = next();
+  const second = next();
+  assert.equal(first(), false);
+  assert.equal(second(), true);
+});
+
+test("a payment before the wallet info arrives is kept and shown", () => {
+  const el = new Stub("div");
+  const panel = createWalletPanel(el);
+  panel.onEvent(EVT);
+  assert.equal(el.hidden, false);
+  assert.match(el.text(), /−0\.003 · MSFT · simulated/);
+  panel.show({ address: "0x7c80E6009d009c036BF93eF8416723d7C0D80775", simulated: true, balance_usdc: 20,
+               policy: { per_call: 0.01, per_chat: 0.05, per_day: 1 }, spent_today_usdc: 0 });
+  assert.match(el.text(), /−0\.003 · MSFT/);
+  assert.match(el.text(), /Balance|USDC/);
+});
+
+test("a payment after a failed fetch still shows beside the message", () => {
+  const el = new Stub("div");
+  const panel = createWalletPanel(el);
+  panel.showMessage("The live wallet isn't set up.");
+  panel.onEvent(EVT);
+  assert.match(el.text(), /isn't set up/);
+  assert.match(el.text(), /MSFT/);
+});
