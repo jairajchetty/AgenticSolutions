@@ -1,0 +1,8 @@
+{
+  "MSFT": {"ticker": "MSFT", "name": "MICROSOFT CORP", "period": "FY2025", "revenue": 281724000000, "net_income": 101832000000, "total_assets": 619003000000, "total_liabilities": 275524000000, "equity": 343479000000, "cash": 30242000000, "eps_diluted": 13.64, "shares_outstanding": 7433000000},
+  "AAPL": {"ticker": "AAPL", "name": "Apple Inc.", "period": "FY2025", "revenue": 416161000000, "net_income": 112010000000, "total_assets": 359241000000, "total_liabilities": 285508000000, "equity": 73733000000, "cash": 35934000000, "eps_diluted": 7.46, "shares_outstanding": 14776000000},
+  "NVDA": {"ticker": "NVDA", "name": "NVIDIA CORP", "period": "FY2025", "revenue": 130497000000, "net_income": 72880000000, "total_assets": 111601000000, "total_liabilities": 32274000000, "equity": 79327000000, "cash": 8589000000, "eps_diluted": 2.94, "shares_outstanding": 24477000000},
+  "TSLA": {"ticker": "TSLA", "name": "Tesla, Inc.", "period": "FY2025", "revenue": 97690000000, "net_income": 7130000000, "total_assets": 122070000000, "total_liabilities": 48390000000, "equity": 73680000000, "cash": 16140000000, "eps_diluted": 2.04, "shares_outstanding": 3216000000},
+  "AMZN": {"ticker": "AMZN", "name": "AMAZON COM INC", "period": "FY2025", "revenue": 637959000000, "net_income": 59248000000, "total_assets": 624894000000, "total_liabilities": 338924000000, "equity": 285970000000, "cash": 86780000000, "eps_diluted": 5.53, "shares_outstanding": 10720000000},
+  "GOOGL": {"ticker": "GOOGL", "name": "Alphabet Inc.", "period": "FY2025", "revenue": 402836000000, "net_income": 132170000000, "total_assets": 450256000000, "total_liabilities": 125172000000, "equity": 325084000000, "cash": 23466000000, "eps_diluted": 10.81, "shares_outstanding": 12211000000}
+}

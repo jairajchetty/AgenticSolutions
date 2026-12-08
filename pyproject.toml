@@ -36,4 +36,4 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"agentic_solutions" = ["agents/*/explanation.md", "web/static/*", "web/catalog.yaml", "mcp_servers/library/texts/*.txt", "mcp_servers/ontology/ontologies/*.ttl", "mcp_servers/erp/fixtures.json"]
+"agentic_solutions" = ["agents/*/explanation.md", "web/static/*", "web/catalog.yaml", "mcp_servers/library/texts/*.txt", "mcp_servers/ontology/ontologies/*.ttl", "mcp_servers/erp/fixtures.json", "economy/*.json"]
