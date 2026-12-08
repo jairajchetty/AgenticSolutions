@@ -267,3 +267,8 @@ def test_wallet_response_never_holds_the_key(tmp_path):
     with TestClient(create_app(settings, checkpointer=InMemorySaver(), guard=make_guard())) as c:
         body = c.get("/api/patterns/paid_research/wallet").text
     assert key not in body and "ab" * 32 not in body and key not in repr(settings)
+
+
+def test_app_tests_never_use_the_default_ledger(app):
+    assert app.state.settings.x402_ledger_db != Settings().x402_ledger_db
+    assert "data/x402.sqlite" not in app.state.settings.x402_ledger_db

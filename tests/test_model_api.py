@@ -51,7 +51,8 @@ def run(client, tid, body, **kw):
 
 def make_app(tmp_path, **settings):
     s = Settings(session_secret="s", offline_latency_scale=0, checkpoint_db=":memory:",
-                 erp_db=str(tmp_path / "erp.sqlite"), erp_approval_secret=TEST_ERP_SECRET, **settings)
+                 erp_db=str(tmp_path / "erp.sqlite"), erp_approval_secret=TEST_ERP_SECRET,
+                 x402_ledger_db=str(tmp_path / "x402.sqlite"), **settings)
     return create_app(s, checkpointer=InMemorySaver(), guard=make_guard())
 
 
