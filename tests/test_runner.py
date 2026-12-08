@@ -294,3 +294,26 @@ async def test_parallel_branches_draw_only_topology_edges():
     assert set(pairs) <= topology, set(pairs) - topology  # never ("c", "d") or ("b", "e")
     assert {("b", "d"), ("c", "e")} <= set(pairs)
     assert [s for s, t in pairs if t == "f"] in (["d"], ["e"])
+
+
+@pytest.mark.anyio
+async def test_seq_and_wallet_custom_events_are_forwarded():
+    from typing import TypedDict
+    from langgraph.config import get_stream_writer
+    from langgraph.graph import END, START, StateGraph
+
+    class S(TypedDict):
+        x: int
+
+    def node(state):
+        w = get_stream_writer()
+        w({"type": "seq", "from": "agent", "to": "tools", "label": "go", "kind": "call"})
+        w({"type": "wallet", "balance_usdc": 19.997})
+        return {"x": 1}
+
+    b = StateGraph(S)
+    b.add_node("n", node)
+    b.add_edge(START, "n")
+    b.add_edge("n", END)
+    ev = [e async for e in run_events(b.compile(), {"x": 0}, {}, thread_id="s", mode="offline", resumed=False)]
+    assert [e["type"] for e in ev if e["type"] in ("seq", "wallet")] == ["seq", "wallet"]

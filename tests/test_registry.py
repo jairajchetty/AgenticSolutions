@@ -38,6 +38,8 @@ EXPECTED_EDGES = {
                  ("grade", "rewrite_query"), ("rewrite_query", "tools"), ("rewrite_query", "agent")},
     "knowledge_graph": {("__start__", "ask"), ("ask", "agent"), ("ask", "ask"), ("ask", "__end__"),
                         ("agent", "tools"), ("agent", "ask"), ("tools", "agent")},
+    "paid_research": {("__start__", "ask"), ("ask", "agent"), ("ask", "ask"), ("ask", "__end__"),
+                      ("agent", "tools"), ("agent", "ask"), ("tools", "agent")},
     "swarm": {("__start__", "ask"), ("ask", "intake"), ("ask", "itinerary"), ("ask", "ask"), ("ask", "__end__"),
               ("join", "budget"),
               *{(agent, peer) for agent, peers in swarm_graph.PEERS.items() for peer in peers}},
@@ -54,7 +56,7 @@ def ctx(pid):
 def test_catalog_order_and_modes():
     assert [(p.id, p.mode) for p in PATTERNS.values()] == [
         ("qa", "trigger"), ("chat_loop", "chat"), ("guardrail", "chat"), ("approval", "chat"),
-        ("rag", "chat"), ("knowledge_graph", "chat"), ("swarm", "chat")]
+        ("rag", "chat"), ("knowledge_graph", "chat"), ("swarm", "chat"), ("paid_research", "chat")]
 
 def test_topology_matches_expected_edges_for_every_pattern():
     for pid, spec in PATTERNS.items():
@@ -68,7 +70,7 @@ def test_every_sample_hits_a_specific_rule():
             if pid == "guardrail" and "ignore previous instructions" in sample.lower():
                 continue  # refused by the guard; the LLM is never called
             m = ScriptedChatModel(script=script, latency=(0, 0), tokens_per_second=0)
-            if pid in ("approval", "rag", "knowledge_graph", "swarm"):
+            if pid in ("approval", "rag", "knowledge_graph", "swarm", "paid_research"):
                 m = m.bind_tools([])  # these agents always call a tool-bound model
             m.invoke([("user", sample)])
             assert m.matched_rule is not None, (pid, sample)
@@ -116,6 +118,7 @@ def test_titles_match_spec():
         "RAG: answers from a vector database",
         "Knowledge Graph: answers from an ontology and a reasoner",
         "Swarm: a travel-planning team with no manager",
+        "Payment on crypto rails: the agent buys data per call",
     ]
 
 
@@ -163,3 +166,10 @@ def test_swarm_registered_as_a_live_demo():
 def test_swarm_build_needs_a_travel_client():
     with pytest.raises(RuntimeError, match="^the swarm demo needs a travel client$"):
         PATTERNS["swarm"].build(BuildContext(offline_factory("swarm", 0), InMemorySaver(), None))
+
+
+def test_paid_research_uses_the_sequence_view_and_others_the_graph():
+    spec = PATTERNS["paid_research"]
+    assert spec.trace_view == "sequence" and spec.timeout_s == 120
+    assert [i for i, _ in spec.lifelines] == ["agent", "tools", "wallet", "seller", "facilitator", "chain"]
+    assert all(s.trace_view == "graph" and s.lifelines == () for pid, s in PATTERNS.items() if pid != "paid_research")

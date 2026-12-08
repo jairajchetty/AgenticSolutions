@@ -27,6 +27,15 @@ class Settings:
     erp_tenant_ttl_hours: float = 168
     library_dir: str = "./data/library"  # the RAG demo's Qdrant index and embedding models
     ontology_file: str | None = None  # the Knowledge Graph demo's Turtle file; None: the shipped one
+    # The paid research demo (x402, test USDC on Base Sepolia). The key is never shown: repr=False.
+    x402_wallet_private_key: str | None = field(default=None, repr=False)
+    x402_wallet_address: str | None = None
+    x402_rpc_url: str = "https://sepolia.base.org"
+    x402_sec_url: str = "https://api.stablecoingateways.com/v1/sec/company-facts"
+    x402_ledger_db: str = "./data/x402.sqlite"
+    x402_max_per_call_usd: float = 0.01
+    x402_max_per_chat_usd: float = 0.05
+    x402_max_per_day_usd: float = 1.00  # per UTC day, all users
     # Where the server listens (also read by ``python -m agentic_solutions.web``).
     host: str = "127.0.0.1"
     port: int = 8000
@@ -55,6 +64,14 @@ class Settings:
             erp_tenant_ttl_hours=float(env.get("ERP_TENANT_TTL_HOURS") or cls.erp_tenant_ttl_hours),
             library_dir=env.get("LIBRARY_DIR") or cls.library_dir,
             ontology_file=env.get("ONTOLOGY_FILE") or None,
+            x402_wallet_private_key=env.get("X402_WALLET_PRIVATE_KEY") or None,
+            x402_wallet_address=env.get("X402_WALLET_ADDRESS") or None,
+            x402_rpc_url=env.get("X402_RPC_URL") or cls.x402_rpc_url,
+            x402_sec_url=env.get("X402_SEC_URL") or cls.x402_sec_url,
+            x402_ledger_db=env.get("X402_LEDGER_DB") or cls.x402_ledger_db,
+            x402_max_per_call_usd=float(env.get("X402_MAX_PER_CALL_USD") or cls.x402_max_per_call_usd),
+            x402_max_per_chat_usd=float(env.get("X402_MAX_PER_CHAT_USD") or cls.x402_max_per_chat_usd),
+            x402_max_per_day_usd=float(env.get("X402_MAX_PER_DAY_USD") or cls.x402_max_per_day_usd),
             host=env.get("HOST") or cls.host,
             port=int(env.get("PORT") or cls.port),
             openrouter_zdr=(env.get("OPENROUTER_ZDR") or "").strip().lower() in ("1", "true", "yes"),

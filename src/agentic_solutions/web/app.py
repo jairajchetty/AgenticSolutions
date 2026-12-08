@@ -31,6 +31,7 @@ import secrets
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AsyncExitStack, asynccontextmanager
 from importlib import import_module
+from importlib.resources import files
 from pathlib import Path
 from typing import Literal
 from uuid import uuid4
@@ -56,7 +57,7 @@ from agentic_solutions.web.models import (
     MODEL_CHOICE_DENIED, OFFLINE, UNKNOWN_MODEL, credential_set, entry_for, listed_entries, load_entries,
     may_choose_model)
 from agentic_solutions.web.registry import (
-    AGENTS_DIR, PATTERNS, BuildContext, PatternSpec, live_factory, offline_factory, pattern_topology)
+    AGENTS_DIR, PATTERNS, BuildContext, EconomyServices, PatternSpec, live_factory, offline_factory, pattern_topology)
 from agentic_solutions.web.runner import run_events
 from agentic_solutions.web.serialize import to_jsonable
 from agentic_solutions.web.threads import ThreadRecord, ThreadStore, once
@@ -234,6 +235,64 @@ async def _open_travel(stack: AsyncExitStack, app: FastAPI):
     return client
 
 
+STANDIN_PAY_TO = "0x3177FA489523ddF60f293898f7Ee5912576f3d9b"  # the offline seller's address: sample data only
+WALLET_NETWORK = "Base Sepolia"
+BASESCAN = "https://sepolia.basescan.org/address/"
+
+
+async def _open_economy(settings: Settings, stack: AsyncExitStack, app: FastAPI) -> EconomyServices | None:
+    """The paid research demo's buyers. Offline: an in-process stand-in seller and a simulated
+    balance. Live: a buyer on the real service, only when a wallet key is set. If the economy
+    extra is missing, the Studio still starts and the pattern's tools say so."""
+    try:
+        import httpx
+
+        from agentic_solutions.economy.buyer import Buyer
+        from agentic_solutions.economy.standin import build_standin
+        from agentic_solutions.economy.wallet import ChainBalance, Ledger, Policy, SimulatedBalance, Wallet
+    except ImportError:
+        log.warning("The economy extra is not installed; the paid research demo will say so.")
+        return None
+
+    policy = Policy(settings.x402_max_per_call_usd, settings.x402_max_per_chat_usd, settings.x402_max_per_day_usd)
+    ledger = Ledger(settings.x402_ledger_db)
+    key = settings.x402_wallet_private_key
+    facts = json.loads(files("agentic_solutions.economy").joinpath("sample_facts.json").read_text(encoding="utf-8"))
+
+    simulated_balance = SimulatedBalance(20.0)
+    offline_wallet = Wallet.from_key(key, policy=policy, ledger=ledger, balance=simulated_balance, simulated=True)
+    standin = build_standin(facts, STANDIN_PAY_TO, simulated_balance)
+    standin_http = httpx.AsyncClient(transport=httpx.ASGITransport(standin), base_url="http://standin")
+    stack.push_async_callback(standin_http.aclose)
+    offline_buyer = Buyer("http://standin/v1/sec/company-facts", standin_http, offline_wallet, True)
+
+    live_buyer = live_wallet = None
+    if key:
+        live_wallet = Wallet.from_key(  # the same key, hence the same address, as the offline wallet
+            key, policy=policy, ledger=ledger, simulated=False,
+            balance=ChainBalance(settings.x402_rpc_url, offline_wallet.address))
+        live_http = httpx.AsyncClient(timeout=30)
+        stack.push_async_callback(live_http.aclose)
+        live_buyer = Buyer(settings.x402_sec_url, live_http, live_wallet, False)
+
+    async def wallet_info(simulated: bool) -> dict:
+        wallet = offline_wallet if simulated else live_wallet
+        try:
+            balance = await wallet.balance.read()
+        except Exception:
+            balance = None  # the RPC may be down: the panel shows no balance, never an error
+        return {
+            "address": wallet.address, "network": WALLET_NETWORK, "balance_usdc": balance,
+            "simulated": simulated,
+            "policy": {"per_call": policy.per_call_usd, "per_chat": policy.per_chat_usd,
+                       "per_day": policy.per_day_usd},
+            "spent_today_usdc": ledger.spent_today_usd(simulated),
+            "explorer": None if simulated else BASESCAN + wallet.address,
+        }
+
+    return EconomyServices(offline_buyer, live_buyer, wallet_info)
+
+
 # The page and its files are revalidated on every load (the ETag makes that cheap).
 # Without this a browser may reuse an old app.js for hours; after an update that
 # changes another module's exports, the stale file fails to import and the page
@@ -338,7 +397,7 @@ async def graph_for(app: FastAPI, pattern_id: str, model_id: str):
             entry = entry_for(app.state.model_entries, model_id)
             if entry is None:
                 raise KeyError(model_id)
-            ctx = app.state.build_context(live_factory(entry, app.state.settings))
+            ctx = app.state.build_context(live_factory(entry, app.state.settings), live=True)
             graph = await asyncio.to_thread(app.state.registry[pattern_id].build, ctx)
             app.state.graphs[key] = graph
     return graph
@@ -469,6 +528,7 @@ def create_app(settings: Settings | None = None, *, checkpointer=None, guard=Non
             library_client = await _open_library(settings, stack, app)
             ontology_client = await _open_ontology(settings, stack, app)
             travel_client = await _open_travel(stack, app)
+            economy = await _open_economy(settings, stack, app)
             threat_guard = guard if guard is not None else _build_guard()
             entries = load_entries(settings.studio_models)  # a bad STUDIO_MODELS fails startup here
             for entry in listed_entries(entries, os.environ):
@@ -478,11 +538,12 @@ def create_app(settings: Settings | None = None, *, checkpointer=None, guard=Non
             def issue_token(claims):
                 return approval_tokens.issue(claims, erp_secret)
 
-            def build_context(llm_factory) -> BuildContext:
+            def build_context(llm_factory, live: bool = False) -> BuildContext:
                 # Every graph, offline or live, shares these.
                 return BuildContext(llm_factory, saver, threat_guard, erp=erp_client, issue_token=issue_token,
                                     auto_limit_zar=settings.erp_auto_approve_limit_zar, library=library_client,
-                                    ontology=ontology_client, travel=travel_client)
+                                    ontology=ontology_client, travel=travel_client,
+                                    economy=economy, live=live)
 
             graphs = {
                 (pid, OFFLINE.id): spec.build(build_context(offline_factory(pid, settings.offline_latency_scale)))
@@ -490,6 +551,7 @@ def create_app(settings: Settings | None = None, *, checkpointer=None, guard=Non
             }
             app.state.model_entries = entries
             app.state.build_context = build_context
+            app.state.economy = economy
             app.state.graph_lock = asyncio.Lock()
             app.state.graphs = graphs
             app.state.topologies = {
@@ -532,11 +594,28 @@ def create_app(settings: Settings | None = None, *, checkpointer=None, guard=Non
         return {
             "id": spec.id, "title": spec.title, "summary": spec.summary, "mode": spec.mode,
             "samples": list(spec.samples),
-            "explanation_md": spec.explanation_path.read_text(encoding="utf-8"),
+            # The paid research guide arrives with the docs task: until then the page has no text.
+            "explanation_md": (spec.explanation_path.read_text(encoding="utf-8")
+                               if spec.explanation_path.exists() else ""),
             "topology": request.app.state.topologies[spec.id],
             "overview": spec.overview,
             "lanes": list(spec.lanes),
+            "trace_view": spec.trace_view,
+            "lifelines": [list(l) for l in spec.lifelines],
         }
+
+    @app.get("/api/patterns/paid_research/wallet")
+    async def paid_research_wallet(request: Request, mode: Literal["offline", "live"] = "offline"):
+        """The wallet panel's data before any run: address, balance, policy and today's spend. Never the key."""
+        economy = request.app.state.economy
+        if economy is None:
+            raise HTTPException(404, "economy not installed")
+        if mode == "live":
+            if not may_choose_model(request, settings):
+                raise HTTPException(403, "live mode is not available here")
+            if economy.live_buyer is None:
+                raise HTTPException(404, "live wallet not configured")
+        return await economy.wallet_info(mode == "offline")
 
     @app.get("/api/patterns/{pattern_id}/overview")
     async def pattern_overview(pattern_id: str, request: Request):
