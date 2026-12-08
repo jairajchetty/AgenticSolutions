@@ -69,7 +69,7 @@ async def test_valid_payment_returns_sample_facts_and_settlement(client, wallet,
     resp = await client.get(URL, params={"ticker": "MSFT"}, headers={"PAYMENT-SIGNATURE": header})
     assert resp.status_code == 200
     body = resp.json()
-    assert body["sample"] is True and body["ticker"] == "MSFT"
+    assert body["sample"] is True and body["data"]["tickers"] == ["MSFT"]
     s = decode_payment_response(resp.headers["PAYMENT-RESPONSE"])
     assert s.success and s.tx.startswith("0x") and len(s.tx) == 66
     assert s.network == BASE_SEPOLIA and s.payer == wallet.address

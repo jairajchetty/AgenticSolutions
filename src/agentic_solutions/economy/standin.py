@@ -139,7 +139,7 @@ def build_standin(
             ],
         }
         return JSONResponse(
-            {**row, "sample": True}, headers={"PAYMENT-RESPONSE": _b64(settlement)}
+            {"data": row, "sample": True}, headers={"PAYMENT-RESPONSE": _b64(settlement)}
         )
 
     return app
