@@ -235,7 +235,7 @@ async def _open_travel(stack: AsyncExitStack, app: FastAPI):
     return client
 
 
-STANDIN_PAY_TO = "0x3177FA489523ddF60f293898f7Ee5912576f3d9b"  # the offline seller's address: sample data only
+STANDIN_PAY_TO = "0x00000000000000000000000000000000000057A1"  # a made-up payee: offline signatures can never be redeemed
 WALLET_NETWORK = "Base Sepolia"
 BASESCAN = "https://sepolia.basescan.org/address/"
 
@@ -246,6 +246,7 @@ async def _open_economy(settings: Settings, stack: AsyncExitStack, app: FastAPI)
     extra is missing, the Studio still starts and the pattern's tools say so."""
     try:
         import httpx
+        from eth_account import Account
 
         from agentic_solutions.economy.buyer import Buyer
         from agentic_solutions.economy.standin import build_standin
@@ -255,9 +256,19 @@ async def _open_economy(settings: Settings, stack: AsyncExitStack, app: FastAPI)
         return None
 
     policy = Policy(settings.x402_max_per_call_usd, settings.x402_max_per_chat_usd, settings.x402_max_per_day_usd)
-    ledger = Ledger(settings.x402_ledger_db)
     key = settings.x402_wallet_private_key
-    facts = json.loads(files("agentic_solutions.economy").joinpath("sample_facts.json").read_text(encoding="utf-8"))
+    if key:
+        try:
+            Account.from_key(key)
+        except Exception:  # never log the value or the library's message
+            log.warning("X402_WALLET_PRIVATE_KEY is not a valid key; live payments are disabled.")
+            key = None
+    try:
+        ledger = Ledger(settings.x402_ledger_db)
+        facts = json.loads(files("agentic_solutions.economy").joinpath("sample_facts.json").read_text(encoding="utf-8"))
+    except Exception:
+        log.exception("The paid research demo could not start; its tools will say so.")
+        return None
 
     simulated_balance = SimulatedBalance(20.0)
     offline_wallet = Wallet.from_key(key, policy=policy, ledger=ledger, balance=simulated_balance, simulated=True)
@@ -594,9 +605,7 @@ def create_app(settings: Settings | None = None, *, checkpointer=None, guard=Non
         return {
             "id": spec.id, "title": spec.title, "summary": spec.summary, "mode": spec.mode,
             "samples": list(spec.samples),
-            # The paid research guide arrives with the docs task: until then the page has no text.
-            "explanation_md": (spec.explanation_path.read_text(encoding="utf-8")
-                               if spec.explanation_path.exists() else ""),
+            "explanation_md": spec.explanation_path.read_text(encoding="utf-8"),
             "topology": request.app.state.topologies[spec.id],
             "overview": spec.overview,
             "lanes": list(spec.lanes),

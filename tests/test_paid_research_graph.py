@@ -120,3 +120,14 @@ async def test_tool_results_never_carry_key_or_signature(tmp_path):
     assert buyer.wallet._key not in text and buyer.wallet._key.removeprefix("0x") not in text
     import re
     assert not re.search(r"0x[0-9a-fA-F]{130}", text)  # no raw 65-byte signature anywhere
+
+
+@pytest.mark.parametrize("cap", ["NaN", "inf", "-1"])
+async def test_non_finite_or_negative_cap_is_a_refusal_not_a_crash(tmp_path, cap):
+    model = RecordingModel([call("buy_company_facts", {"ticker": "MSFT", "max_price_usd": cap}, "c1"),
+                            AIMessage("Done.")])
+    g, cfg = await start(model, make_buyer(tmp_path))
+    await g.ainvoke(Command(resume="Microsoft?"), cfg)
+    values = (await g.aget_state(cfg)).values
+    tools = [m for m in values["messages"] if m.type == "tool"]
+    assert tools[0].content.startswith("Refused") and not values.get("payments")

@@ -914,7 +914,7 @@ def _paid_answer(messages: list[BaseMessage]) -> str:
     receipts = [m.group(1) for r in bought for m in _RECEIPT.finditer(r)]
     refusals = [r for r in bought if r.startswith(("Refused", "Error"))]
     lines.extend(refusals)
-    lines.append("This answer is scripted from sample data; the payment and the wallet's checks are real.")
+    lines.append("This answer is scripted from sample data; the signature and the wallet's checks are real; settlement is simulated.")
     lines.append("Paid:")
     lines.extend(receipts or ["- none"])
     return "\n".join(lines)

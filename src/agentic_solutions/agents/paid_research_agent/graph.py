@@ -10,6 +10,7 @@ and kept in `sequence`. The key and the raw signature never reach an event or a 
 """
 from __future__ import annotations
 
+import math
 import operator
 from typing import TYPE_CHECKING, Annotated, Literal, TypedDict
 from uuid import uuid4
@@ -226,6 +227,8 @@ def build_graph(*, buyer: Buyer | None, checkpointer=None, llm_factory: LLMFacto
                 try:
                     cap = float(args.get("max_price_usd", 0))
                 except (TypeError, ValueError):
+                    cap = 0.0
+                if not math.isfinite(cap) or cap < 0:
                     cap = 0.0
                 r = await buyer.buy(ticker, cap, spent, thread_id, emit)
                 text = _buy_text(ticker, r)

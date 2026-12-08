@@ -322,6 +322,7 @@ The Payment on crypto rails demo pays in test USDC on Base Sepolia, a test netwo
 
    wallet = Account.create()
    with open(".env", "a") as env:
+       env.write("\n")  # so the key never joins the last line of an existing .env
        env.write(f"X402_WALLET_PRIVATE_KEY={wallet.key.hex()}\n")
        env.write(f"X402_WALLET_ADDRESS={wallet.address}\n")
    print(wallet.address)

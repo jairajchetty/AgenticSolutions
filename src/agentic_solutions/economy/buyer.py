@@ -19,6 +19,7 @@ from .x402 import (
     decode_payment_response,
     encode_payment_signature,
     parse_payment_required,
+    select_requirement,
 )
 
 Emit = Callable[[dict], None]
@@ -87,7 +88,7 @@ class Buyer:
         if quote is None:
             _seq(emit, "seller", "tools", str(resp.status_code) if resp else "network error", "return")
             return {"error": error}
-        req = quote.requirements[0]
+        req = select_requirement(quote) or quote.requirements[0]
         network = "Base Sepolia" if req.network == "eip155:84532" else req.network
         _seq(
             emit, "seller", "tools",
@@ -130,7 +131,7 @@ class Buyer:
             return result("failed", f"{error} {_NO_PAYMENT}")
 
         req, refusal = self.wallet.check(quote, max_price_usd, spent_chat_usd)
-        price = _usd(quote.requirements[0].amount_usd)
+        price = _usd((select_requirement(quote) or quote.requirements[0]).amount_usd)
         _seq(emit, "tools", "wallet", f"authorise {price}", "call")
         if refusal is not None:
             _seq(emit, "wallet", "wallet", f"policy ✗ {refusal}", "note")
@@ -185,7 +186,10 @@ class Buyer:
         self.wallet.ledger.record(
             thread_id, ticker, req.amount, settlement.tx, req.network, self.simulated
         )
-        balance = await self.wallet.balance.read()
+        try:
+            balance = await self.wallet.balance.read()
+        except Exception:
+            balance = None  # the payment is settled and recorded: a balance error must not undo that
         policy = self.wallet.policy
         emit({
             "type": "wallet",

@@ -219,3 +219,31 @@ async def test_paid_transport_error_is_unconfirmed(tmp_path):
     assert (events[-1]["from"], events[-1]["to"]) == ("seller", "tools")
     assert all(e["type"] == "seq" for e in events)
     assert wallet.ledger.spent_today_usd(False) == 0
+
+
+SEPOLIA_PAYEE = "0x3177FA489523ddF60f293898f7Ee5912576f3d9b"
+
+
+async def test_get_price_uses_the_base_sepolia_entry_of_the_live_quote(tmp_path):
+    buyer, _, _ = make(tmp_path, replay(), simulated=False)
+    events = []
+    price = await buyer.get_price("MSFT", events.append)
+    assert price["network"] == "eip155:84532"
+    assert price["pay_to"].lower() == SEPOLIA_PAYEE.lower()
+    label = seqs(events)[1]["label"]
+    assert "Base Sepolia" in label and "eip155:8453" not in label
+
+
+async def test_balance_failure_after_payment_keeps_the_purchase(tmp_path):
+    class Down:
+        async def read(self):
+            raise RuntimeError("boom http://secret.example/rpc")
+
+    buyer, wallet, _ = make(tmp_path, replay(), simulated=False)
+    wallet.balance = Down()
+    events = []
+    res = await buyer.buy("MSFT", 0.01, 0, "t1", events.append)
+    assert res["status"] == "bought"
+    assert wallet.ledger.spent_today_usd(False) == pytest.approx(0.003)
+    assert events[-1]["type"] == "wallet" and events[-1]["balance_usdc"] is None
+    assert "secret.example" not in json.dumps(events)

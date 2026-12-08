@@ -145,3 +145,16 @@ async def test_simulated_balance():
     b = SimulatedBalance(1.0)
     b.spend(0.25)
     assert await b.read() == 0.75
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("response", [
+    httpx.Response(500, json={}),
+    httpx.Response(200, json={"error": {"message": "nope http://secret.example"}}),
+])
+async def test_chain_balance_errors_are_sanitised(response):
+    bal = ChainBalance("http://secret.example/rpc", "0x" + "11" * 20,
+                       transport=httpx.MockTransport(lambda r: response))
+    with pytest.raises(Exception) as err:
+        await bal.read()
+    assert "secret.example" not in str(err.value) and "secret.example" not in repr(err.value)

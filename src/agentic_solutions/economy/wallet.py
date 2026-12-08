@@ -7,6 +7,7 @@ shown in `repr`, payloads, errors or logs.
 
 from __future__ import annotations
 
+import math
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -32,6 +33,8 @@ _BALANCE_OF = "0x70a08231"
 
 
 def _units(usd: float) -> int:
+    if not math.isfinite(usd) or usd < 0:
+        usd = 0.0
     return round(usd * _UNIT)
 
 
@@ -101,8 +104,12 @@ class ChainBalance:
         }
         async with httpx.AsyncClient(transport=self._transport, timeout=10) as client:
             resp = await client.post(self.rpc_url, json=body)
-            resp.raise_for_status()
+        if resp.status_code >= 400:  # never raise_for_status: its message carries the RPC URL
+            raise RuntimeError(f"The balance service answered {resp.status_code}.")
+        try:
             result = resp.json()["result"]
+        except (ValueError, KeyError, TypeError):
+            raise RuntimeError("The balance service sent no balance.") from None
         return int(result, 16) / _UNIT
 
 

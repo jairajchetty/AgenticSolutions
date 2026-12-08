@@ -272,3 +272,22 @@ def test_wallet_response_never_holds_the_key(tmp_path):
 def test_app_tests_never_use_the_default_ledger(app):
     assert app.state.settings.x402_ledger_db != Settings().x402_ledger_db
     assert "data/x402.sqlite" not in app.state.settings.x402_ledger_db
+
+
+def test_malformed_wallet_key_starts_the_studio_without_live(tmp_path, caplog):
+    bad = "not-a-key-" + "zz" * 8
+    settings = Settings(session_secret="s", offline_latency_scale=0, checkpoint_db=":memory:",
+                        erp_db=str(tmp_path / "erp.sqlite"), erp_approval_secret="x",
+                        x402_ledger_db=str(tmp_path / "x402.sqlite"), x402_wallet_private_key=bad)
+    with TestClient(create_app(settings, checkpointer=InMemorySaver(), guard=make_guard())) as c:
+        assert c.get("/api/patterns/paid_research/wallet").status_code == 200
+        assert c.get("/api/patterns").status_code == 200
+    assert bad not in caplog.text and "zz" * 8 not in caplog.text
+
+
+def test_standin_payee_is_not_a_real_sellers_address():
+    from pathlib import Path
+    fixture = (Path(__file__).parent / "fixtures/x402/sec_402_payment_required.txt").read_text()
+    from agentic_solutions.economy.x402 import parse_payment_required
+    real = {r.pay_to.lower() for r in parse_payment_required(fixture.strip()).requirements}
+    assert app_module.STANDIN_PAY_TO.lower() not in real
