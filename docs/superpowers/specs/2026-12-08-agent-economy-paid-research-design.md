@@ -58,15 +58,15 @@ The owner chose **B**.
 ### Catalog
 - **New category:** id `economy`, name **Agent economy**, description "How does the agent pay for what it uses?". It's placed after Governance.
 - **First pattern:**
-  - id `paid-tools`;
-  - name **Paid tools (x402)**;
-  - description "Buy data per call from a paid service";
-  - aliases `[x402, pay-per-call, agent payments, micropayments]`;
+  - id `crypto-rails`;
+  - name **Payment on crypto rails** (named by the owner);
+  - description "Pay per call in stablecoins over x402";
+  - aliases `[x402, pay-per-call, agent payments, micropayments, stablecoin payments]`;
   - demo `paid_research`;
   - folder `paid_research_agent`;
   - builds_on `[cognitive/react, execution/tool-use, governance/approval]`.
 
-  The id and name are my call.
+  The id, description and aliases are my call.
 - **A use case draft,** for the owner to edit, plus a use case diagram drawn in the existing diagram style.
 
 ### The agent (`agents/paid_research_agent/`)
