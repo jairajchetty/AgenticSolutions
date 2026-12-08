@@ -67,3 +67,36 @@ def test_payment_response_round_trip():
 def test_encode_payment_signature_is_base64_json():
     payload = {"x402Version": 2, "payload": {"signature": "0x1"}}
     assert json.loads(base64.b64decode(encode_payment_signature(payload))) == payload
+
+
+def _entry(**over):
+    e = {"scheme": "exact", "network": BASE_SEPOLIA, "asset": USDC_BASE_SEPOLIA,
+         "amount": "3000", "payTo": "0x1", "maxTimeoutSeconds": 600}
+    e.update(over)
+    return e
+
+
+@pytest.mark.parametrize("amount", ["²", "٣", "3000.5", "-1", "", None, [3]])
+def test_non_ascii_or_odd_amount_is_unpayable(amount):
+    header = _b64({"x402Version": 2, "accepts": [_entry(amount=amount)]})
+    with pytest.raises(X402Error):
+        parse_payment_required(header)
+
+
+def test_unicode_amount_entry_skipped_when_others_valid():
+    header = _b64({"x402Version": 2, "accepts": [_entry(amount="²"), _entry()]})
+    assert [r.amount for r in parse_payment_required(header).requirements] == [3000]
+
+
+@pytest.mark.parametrize("timeout", ["abc", [1], {"a": 1}])
+def test_bad_timeout_raises_x402_error(timeout):
+    header = _b64({"x402Version": 2, "accepts": [_entry(maxTimeoutSeconds=timeout)]})
+    with pytest.raises(X402Error):
+        parse_payment_required(header)
+
+
+@pytest.mark.parametrize("version", ["abc", [2], {"v": 2}])
+def test_bad_version_raises_x402_error(version):
+    header = _b64({"x402Version": version, "accepts": [_entry()]})
+    with pytest.raises(X402Error):
+        parse_payment_required(header)

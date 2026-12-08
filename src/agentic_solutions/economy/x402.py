@@ -62,19 +62,31 @@ def _decode_json_object(header: str, what: str) -> dict:
     return data
 
 
+def _to_int(value: object, name: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        raise X402Error(f"{name} must be an integer")
+    try:
+        return int(value)
+    except ValueError as exc:
+        raise X402Error(f"{name} must be an integer") from exc
+
+
 def _requirement(entry: dict) -> Requirement | None:
     # Entries priced in decimals (e.g. XRPL issued currency) are not base-unit
     # integers; they are never payable here, so they are left out.
     amount = entry.get("amount")
-    if not isinstance(amount, (str, int)) or not str(amount).isdigit():
+    if isinstance(amount, int) and not isinstance(amount, bool):
+        amount = str(amount)
+    if not isinstance(amount, str) or not (amount.isascii() and amount.isdigit()):
         return None
+    timeout = _to_int(entry.get("maxTimeoutSeconds", 0), "maxTimeoutSeconds")
     return Requirement(
         scheme=str(entry.get("scheme", "")),
         network=str(entry.get("network", "")),
         asset=str(entry.get("asset", "")),
         amount=int(amount),
         pay_to=str(entry.get("payTo", "")),
-        max_timeout_s=int(entry.get("maxTimeoutSeconds", 0)),
+        max_timeout_s=timeout,
         extra=dict(entry.get("extra") or {}),
         raw=entry,
     )
@@ -90,7 +102,7 @@ def parse_payment_required(header: str) -> Quote:
         raise X402Error("PAYMENT-REQUIRED has no usable requirements")
     resource = data.get("resource")
     url = resource.get("url", "") if isinstance(resource, dict) else str(resource or "")
-    return Quote(int(data.get("x402Version", 2)), url, reqs, data)
+    return Quote(_to_int(data.get("x402Version", 2), "x402Version"), url, reqs, data)
 
 
 def select_requirement(quote: Quote) -> Requirement | None:
