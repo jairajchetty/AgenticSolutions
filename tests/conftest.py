@@ -48,6 +48,22 @@ def _shared_library(monkeypatch, library_index):
     monkeypatch.setattr(app_module, "_open_library_index", lambda settings, stack: library_index)
 
 
+@pytest.fixture(autouse=True)
+def _private_ledger(monkeypatch, tmp_path_factory):
+    """No test touches the developer's ledger: an app built with the default ledger path gets a temp file."""
+    import agentic_solutions.economy.wallet as wallet_mod
+    from agentic_solutions.web.config import Settings as _Settings
+
+    default, real = _Settings().x402_ledger_db, wallet_mod.Ledger
+    temp = str(tmp_path_factory.mktemp("ledger") / "x402.sqlite")
+
+    class TempLedger(real):
+        def __init__(self, path: str):
+            super().__init__(temp if path == default else path)
+
+    monkeypatch.setattr(wallet_mod, "Ledger", TempLedger)
+
+
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
@@ -57,7 +73,8 @@ def anyio_backend():
 def app(tmp_path):
     # Every app test runs the in-process ERP, on its own database file.
     settings = Settings(session_secret="test-secret", offline_latency_scale=0, checkpoint_db=":memory:",
-                        erp_db=str(tmp_path / "erp.sqlite"), erp_approval_secret=TEST_ERP_SECRET)
+                        erp_db=str(tmp_path / "erp.sqlite"), erp_approval_secret=TEST_ERP_SECRET,
+                        x402_ledger_db=str(tmp_path / "x402.sqlite"))
     return create_app(settings, checkpointer=InMemorySaver(), guard=make_guard())
 
 

@@ -1,0 +1,412 @@
+{
+  "ticker": "MSFT",
+  "status": 200,
+  "facts": {
+    "cik": "0000789019",
+    "name": "MICROSOFT CORP",
+    "tickers": [
+      "MSFT"
+    ],
+    "exchanges": [
+      "Nasdaq"
+    ],
+    "sic": "7372",
+    "sic_description": "Services-Prepackaged Software",
+    "fiscal_year_end": "0630",
+    "state_of_incorporation": "WA",
+    "xbrl_available": true,
+    "latest_annual": {
+      "revenue": {
+        "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "unit": "USD",
+        "value": 331839000000,
+        "start": "2025-07-01",
+        "end": "2026-06-30",
+        "form": "10-K",
+        "filed": "2026-07-29",
+        "fy": 2026,
+        "fp": "FY",
+        "accession": "0001193125-26-323660"
+      },
+      "net_income": {
+        "concept": "NetIncomeLoss",
+        "unit": "USD",
+        "value": 133749000000,
+        "start": "2025-07-01",
+        "end": "2026-06-30",
+        "form": "10-K",
+        "filed": "2026-07-29",
+        "fy": 2026,
+        "fp": "FY",
+        "accession": "0001193125-26-323660"
+      },
+      "operating_income": {
+        "concept": "OperatingIncomeLoss",
+        "unit": "USD",
+        "value": 155237000000,
+        "start": "2025-07-01",
+        "end": "2026-06-30",
+        "form": "10-K",
+        "filed": "2026-07-29",
+        "fy": 2026,
+        "fp": "FY",
+        "accession": "0001193125-26-323660"
+      },
+      "eps_diluted": {
+        "concept": "EarningsPerShareDiluted",
+        "unit": "USD/shares",
+        "value": 17.95,
+        "start": "2025-07-01",
+        "end": "2026-06-30",
+        "form": "10-K",
+        "filed": "2026-07-29",
+        "fy": 2026,
+        "fp": "FY",
+        "accession": "0001193125-26-323660"
+      },
+      "operating_cash_flow": {
+        "concept": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "value": 182935000000,
+        "start": "2025-07-01",
+        "end": "2026-06-30",
+        "form": "10-K",
+        "filed": "2026-07-29",
+        "fy": 2026,
+        "fp": "FY",
+        "accession": "0001193125-26-323660"
+      }
+    },
+    "latest_quarter": {
+      "revenue": {
+        "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "unit": "USD",
+        "value": 92279000000,
+        "start": "2026-07-01",
+        "end": "2026-09-30",
+        "form": "10-Q",
+        "filed": "2026-10-28",
+        "fy": 2027,
+        "fp": "Q1",
+        "accession": "0001193125-26-436133"
+      },
+      "net_income": {
+        "concept": "NetIncomeLoss",
+        "unit": "USD",
+        "value": 36629000000,
+        "start": "2026-07-01",
+        "end": "2026-09-30",
+        "form": "10-Q",
+        "filed": "2026-10-28",
+        "fy": 2027,
+        "fp": "Q1",
+        "accession": "0001193125-26-436133"
+      },
+      "operating_income": {
+        "concept": "OperatingIncomeLoss",
+        "unit": "USD",
+        "value": 45915000000,
+        "start": "2026-07-01",
+        "end": "2026-09-30",
+        "form": "10-Q",
+        "filed": "2026-10-28",
+        "fy": 2027,
+        "fp": "Q1",
+        "accession": "0001193125-26-436133"
+      },
+      "eps_diluted": {
+        "concept": "EarningsPerShareDiluted",
+        "unit": "USD/shares",
+        "value": 4.92,
+        "start": "2026-07-01",
+        "end": "2026-09-30",
+        "form": "10-Q",
+        "filed": "2026-10-28",
+        "fy": 2027,
+        "fp": "Q1",
+        "accession": "0001193125-26-436133"
+      },
+      "operating_cash_flow": {
+        "concept": "NetCashProvidedByUsedInOperatingActivities",
+        "unit": "USD",
+        "value": 58000000000,
+        "start": "2026-07-01",
+        "end": "2026-09-30",
+        "form": "10-Q",
+        "filed": "2026-10-28",
+        "fy": 2027,
+        "fp": "Q1",
+        "accession": "0001193125-26-436133"
+      }
+    },
+    "latest_balance": {
+      "assets": {
+        "concept": "Assets",
+        "unit": "USD",
+        "value": 779403000000,
+        "start": null,
+        "end": "2026-09-30",
+        "form": "10-Q",
+        "filed": "2026-10-28",
+        "fy": 2027,
+        "fp": "Q1",
+        "accession": "0001193125-26-436133"
+      },
+      "liabilities": {
+        "concept": "Liabilities",
+        "unit": "USD",
+        "value": 308894000000,
+        "start": null,
+        "end": "2026-09-30",
+        "form": "10-Q",
+        "filed": "2026-10-28",
+        "fy": 2027,
+        "fp": "Q1",
+        "accession": "0001193125-26-436133"
+      },
+      "stockholders_equity": {
+        "concept": "StockholdersEquity",
+        "unit": "USD",
+        "value": 470509000000,
+        "start": null,
+        "end": "2026-09-30",
+        "form": "10-Q",
+        "filed": "2026-10-28",
+        "fy": 2027,
+        "fp": "Q1",
+        "accession": "0001193125-26-436133"
+      },
+      "cash": {
+        "concept": "CashAndCashEquivalentsAtCarryingValue",
+        "unit": "USD",
+        "value": 20281000000,
+        "start": null,
+        "end": "2026-09-30",
+        "form": "10-Q",
+        "filed": "2026-10-28",
+        "fy": 2027,
+        "fp": "Q1",
+        "accession": "0001193125-26-436133"
+      },
+      "shares_outstanding": {
+        "value": 7426194552,
+        "end": "2026-10-22",
+        "form": "10-Q",
+        "filed": "2026-10-28"
+      }
+    },
+    "recent_filings": [
+      {
+        "form": "8-K",
+        "filed": "2026-11-05",
+        "report_date": "2026-11-04",
+        "accession": "0001193125-26-448357",
+        "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526448357/d177209d8k.htm"
+      },
+      {
+        "form": "8-K",
+        "filed": "2026-11-04",
+        "report_date": "2026-10-29",
+        "accession": "0001193125-26-447173",
+        "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526447173/d178557d8k.htm"
+      },
+      {
+        "form": "424B2",
+        "filed": "2026-11-02",
+        "report_date": null,
+        "accession": "0001193125-26-442618",
+        "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526442618/d150456dexfilingfees.htm"
+      },
+      {
+        "form": "424B2",
+        "filed": "2026-10-29",
+        "report_date": null,
+        "accession": "0001193125-26-437008",
+        "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526437008/d150456d424b2.htm"
+      },
+      {
+        "form": "8-K",
+        "filed": "2026-10-28",
+        "report_date": "2026-10-28",
+        "accession": "0001193125-26-436149",
+        "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526436149/msft-20261028.htm"
+      },
+      {
+        "form": "10-Q",
+        "filed": "2026-10-28",
+        "report_date": "2026-09-30",
+        "accession": "0001193125-26-436133",
+        "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526436133/msft-20260930.htm"
+      },
+      {
+        "form": "8-K",
+        "filed": "2026-10-28",
+        "report_date": "2026-10-28",
+        "accession": "0001193125-26-436122",
+        "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526436122/msft-20261028.htm"
+      },
+      {
+        "form": "DEF 14A",
+        "filed": "2026-10-21",
+        "report_date": "2026-12-08",
+        "accession": "0001193125-26-427849",
+        "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526427849/d61756ddef14a.htm"
+      },
+      {
+        "form": "8-K",
+        "filed": "2026-09-02",
+        "report_date": "2026-09-02",
+        "accession": "0001193125-26-380280",
+        "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526380280/d291965d8k.htm"
+      },
+      {
+        "form": "10-K",
+        "filed": "2026-07-29",
+        "report_date": "2026-06-30",
+        "accession": "0001193125-26-323660",
+        "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm"
+      },
+      {
+        "form": "8-K",
+        "filed": "2026-07-29",
+        "report_date": "2026-07-29",
+        "accession": "0001193125-26-323632",
+        "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323632/msft-20260729.htm"
+      },
+      {
+        "form": "8-K",
+        "filed": "2026-06-05",
+        "report_date": "2026-06-02",
+        "accession": "0001193125-26-258667",
+        "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526258667/d26760d8k.htm"
+      }
+    ],
+    "source": "SEC EDGAR (data.sec.gov), public information; values as reported in XBRL, not audited or adjusted by us.",
+    "retrieved_at": "2026-12-08T18:12:56.230Z",
+    "provenance": {
+      "schema": "sg-provenance/1",
+      "evidence_only": true,
+      "statement": "Evidence only. Each fact says what the named public source showed at the stated retrieval time, and what limits apply. This block contains no score, rating, verdict or recommendation, and is not a compliance determination or legal advice.",
+      "generated_at": "2026-12-08T18:12:56.230Z",
+      "retrieval_key": {
+        "live_fetch": "retrieved_at = time of the upstream request that produced the answer (a cached answer keeps its original time)",
+        "our_copy_of_published_file": "retrieved_at = when we last loaded the published file into our copy (a daily job); source_as_of = the publisher's own date for that file",
+        "static_rule_table": "computed locally from a fixed rule table; nothing was retrieved (retrieved_at is null)"
+      },
+      "data_timestamp": "2026-12-08T18:12:56.230Z",
+      "data_timestamp_basis": "oldest retrieved_at among the observed facts below (UTC); facts from a static rule table have none",
+      "facts": [
+        {
+          "retrieval": "live_fetch",
+          "retrieved_at": "2026-12-08T18:12:56.230Z",
+          "verify_url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000789019",
+          "id": "sec.registrant",
+          "path": "(response)",
+          "status": "observed",
+          "source": "SEC EDGAR submissions API (data.sec.gov), U.S. Securities and Exchange Commission",
+          "source_url": "https://data.sec.gov/submissions/CIK0000789019.json",
+          "source_as_of": null,
+          "fact": "SEC EDGAR lists CIK 0000789019 as \"MICROSOFT CORP\" (tickers MSFT); exchanges Nasdaq; SIC Services-Prepackaged Software; state of incorporation WA; fiscal year end 0630. CIK found through ticker MSFT in our copy of the SEC ticker list.",
+          "limits": [
+            "Filings and XBRL values are reported by the registrant to the SEC; we do not audit or adjust them.",
+            "Listed companies only: the company is found through the SEC ticker list (an exchange-listed registrant), so private companies and unlisted issuers are not covered.",
+            "SEC answers are cached up to 12 h; retrieved_at is the time of the SEC request that produced this answer.",
+            "The ticker-to-CIK mapping is from our copy of https://www.sec.gov/files/company_tickers.json (last loaded 2026-12-08T05:30:44.206Z)."
+          ]
+        },
+        {
+          "retrieval": "live_fetch",
+          "retrieved_at": "2026-12-08T18:12:56.230Z",
+          "verify_url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000789019",
+          "id": "sec.xbrl",
+          "path": "(response)",
+          "status": "observed",
+          "source": "SEC EDGAR XBRL company facts API (data.sec.gov), U.S. Securities and Exchange Commission",
+          "source_url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000789019.json",
+          "source_as_of": "2026-10-28",
+          "fact": "XBRL company facts returned reported values for 5 annual (revenue, net_income, operating_income, eps_diluted, operating_cash_flow), 5 quarterly (revenue, net_income, operating_income, eps_diluted, operating_cash_flow) and 5 balance-sheet (assets, liabilities, stockholders_equity, cash, shares_outstanding) measures; the most recent filing date among them is 2026-10-28.",
+          "limits": [
+            "Filings and XBRL values are reported by the registrant to the SEC; we do not audit or adjust them.",
+            "Listed companies only: the company is found through the SEC ticker list (an exchange-listed registrant), so private companies and unlisted issuers are not covered.",
+            "SEC answers are cached up to 12 h; retrieved_at is the time of the SEC request that produced this answer.",
+            "Values are the latest 10-K/10-Q/20-F/40-F figures for fixed standard concepts; a missing measure can mean the registrant tags it differently, not that it is zero.",
+            "Annual and quarterly figures can cover different periods; each value carries its own period end and filing date."
+          ]
+        },
+        {
+          "retrieval": "live_fetch",
+          "retrieved_at": "2026-12-08T18:12:56.230Z",
+          "verify_url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000789019",
+          "id": "sec.filings",
+          "path": "(response)",
+          "status": "observed",
+          "source": "SEC EDGAR submissions API (data.sec.gov), U.S. Securities and Exchange Commission",
+          "source_url": "https://data.sec.gov/submissions/CIK0000789019.json",
+          "source_as_of": "2026-11-05",
+          "fact": "12 recent filings of the forms 10-K, 10-Q, 8-K, 20-F, 6-K, 40-F, DEF 14A, S-1, S-3 and 424B are listed, the newest filed 2026-11-05.",
+          "limits": [
+            "Filings and XBRL values are reported by the registrant to the SEC; we do not audit or adjust them.",
+            "Listed companies only: the company is found through the SEC ticker list (an exchange-listed registrant), so private companies and unlisted issuers are not covered.",
+            "SEC answers are cached up to 12 h; retrieved_at is the time of the SEC request that produced this answer.",
+            "At most 12 of the most recent filings of those form types are listed; other form types are omitted."
+          ]
+        }
+      ],
+      "limits": [
+        "Public sources can be wrong, incomplete or out of date; a retrieval time is when we looked, not when the source last changed.",
+        "A fact about a name is not proof that the name belongs to the party you have in mind.",
+        "Figures are what the registrant reported to the SEC, not an assessment of the company."
+      ]
+    },
+    "data_freshness": {
+      "stale": false,
+      "datasets": {
+        "sec_tickers": {
+          "last_checked": "2026-12-08T05:30:44.206Z",
+          "age_hours": 12.7,
+          "max_age_hours": 50,
+          "stale": false
+        }
+      },
+      "policy": "Each dataset has a max age measured from our last successful check of its source (not the source's publish date). If a dataset a request needs is past its max age, the request is refused with HTTP 503 before any payment is requested or taken."
+    }
+  },
+  "receipt": {
+    "v": 1,
+    "kid": "rcpt-ed25519-2026-10-a",
+    "endpoint_id": "sec-company-facts-v1",
+    "ts": "2026-12-08T18:12:57.070Z",
+    "price": {
+      "amount": "3000",
+      "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+      "network": "eip155:84532"
+    },
+    "rail": "x402-base",
+    "chain": "base-sepolia",
+    "tx_hash": "0x69071b58c1126fbdb189846bf7f1b7da90b876ef48bf9fefef5ae37807fd15fc",
+    "payer": "0x7c80E6009d009c036BF93eF8416723d7C0D80775",
+    "invoice_id": "1796754174-d920b32b3a604c32-d3850-2a1357e450a7b8eca5a77348",
+    "request_hash": "607a6d90b5d1292df790834c4853a2d31e42a3bff82fe6a4054e306e85216cf0",
+    "response_hash": "d86cac2375393767e82d646087752b2877dde75044b84b3bbfefb5a9cb6dcc8e",
+    "evidence": {
+      "service_version": "1d1e5c3b-69ea-4a5d-9942-47c4ec1e4181",
+      "data_timestamp": "2026-12-08T18:12:56.230Z",
+      "validation": "input=pass;freshness=pass;output=pass;provenance=pass",
+      "terms_version": "placeholder-2026-10-24",
+      "terms_hash": "6672c2b45c67f13bdcac63b6e9da93fc4b5b28e044a6bbbe5caa5f4c45b87060",
+      "provenance_hash": "59800eed7a3c56f677153dd66d5971c6cafa6c07238f0836b54637a219f1db60"
+    },
+    "log_seq": 564,
+    "log_prev": "768f107c19dcea9f3f241f8b6b5c7f2490f357dbdf91b1ebd3432bb22fd24def",
+    "sig": "b224614c226060ef69d66efc2ff9e9dfe249f48f5f24c5169b20024b5aaeba88c0f6868e10dbc624159a3f7b6f5393993125ea4852f6c71f1a0896a4ca2d090a"
+  },
+  "payment_response_header": "eyJuZXR3b3JrIjoiZWlwMTU1Ojg0NTMyIiwicGF5ZXIiOiIweDdjODBFNjAwOWQwMDljMDM2QkY5M2VGODQxNjcyM2Q3QzBEODA3NzUiLCJzdWNjZXNzIjp0cnVlLCJ0cmFuc2FjdGlvbiI6IjB4NjkwNzFiNThjMTEyNmZiZGIxODk4NDZiZjdmMWI3ZGE5MGI4NzZlZjQ4YmY5ZmVmZWY1YWUzNzgwN2ZkMTVmYyJ9",
+  "settlement": {
+    "network": "eip155:84532",
+    "payer": "0x7c80E6009d009c036BF93eF8416723d7C0D80775",
+    "success": true,
+    "transaction": "0x69071b58c1126fbdb189846bf7f1b7da90b876ef48bf9fefef5ae37807fd15fc"
+  },
+  "network": "eip155:84532",
+  "amount_atomic": "3000"
+}

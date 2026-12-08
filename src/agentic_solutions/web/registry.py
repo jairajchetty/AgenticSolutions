@@ -7,7 +7,7 @@ patterns run once from a single input.
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Literal
+from typing import Any, Awaitable, Callable, Literal
 
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
@@ -19,6 +19,8 @@ from agentic_solutions.agents.interrupt_chat_agent import graph as interrupt_gra
 from agentic_solutions.agents.qa_agent import graph as qa_graph
 from agentic_solutions.agents.secure_chat_agent import graph as secure_graph
 from agentic_solutions.agents.knowledge_graph_agent import graph as knowledge_graph
+from agentic_solutions.agents.paid_research_agent import graph as paid_research_graph
+from agentic_solutions.agents.paid_research_agent.prompts import NO_ECONOMY
 from agentic_solutions.agents.rag_agent import graph as rag_graph
 from agentic_solutions.agents.swarm_agent import graph as swarm_graph
 from agentic_solutions.common.mcp_client import McpClient
@@ -34,6 +36,16 @@ AGENTS_DIR = Path(__file__).resolve().parents[1] / "agents"
 
 
 @dataclass(frozen=True)
+class EconomyServices:
+    """What the paid research demo needs. The buyers are `economy.buyer.Buyer`s (not imported here,
+    so the app starts without the economy extra). `live_buyer` exists only when a wallet key is set;
+    `wallet_info(simulated)` returns the wallet panel's data."""
+    offline_buyer: Any
+    live_buyer: Any | None
+    wallet_info: Callable[[bool], Awaitable[dict]]
+
+
+@dataclass(frozen=True)
 class BuildContext:
     llm_factory: LLMFactory
     checkpointer: Any
@@ -46,6 +58,8 @@ class BuildContext:
     library: LibraryClient | None = None  # the RAG demo's MCP client to the library server
     ontology: McpClient | None = None  # the Knowledge Graph demo's MCP client to the ontology server
     travel: McpClient | None = None  # the travel-planning swarm's MCP client to the travel server
+    economy: EconomyServices | None = None  # the paid research demo's buyers; None: the extra is missing
+    live: bool = False  # a real model was chosen: the agent uses the live buyer
 
 
 @dataclass(frozen=True)
@@ -66,6 +80,8 @@ class PatternSpec:
     overview: bool = False  # the page offers "View the ontology": a drawing of what the ontology holds
     timeout_s: float = 90.0  # how long one run may take
     lanes: tuple[str, ...] = ()  # agents shown as parallel lanes in the trace; () for none
+    trace_view: Literal["graph", "sequence"] = "graph"  # "sequence": the trace is a sequence diagram
+    lifelines: tuple[tuple[str, str], ...] = ()  # (id, label) of the sequence diagram's lifelines
 
 
 def _chat_input(text: str) -> Command:
@@ -133,6 +149,14 @@ def _build_swarm(c: BuildContext):
     return swarm_graph.build_graph(travel=c.travel, checkpointer=c.checkpointer, llm_factory=c.llm_factory)
 
 
+def _build_paid_research(c: BuildContext):
+    if c.economy is None:
+        return paid_research_graph.build_graph(
+            buyer=None, checkpointer=c.checkpointer, llm_factory=c.llm_factory, unavailable=NO_ECONOMY)
+    buyer = c.economy.live_buyer if c.live else c.economy.offline_buyer
+    return paid_research_graph.build_graph(buyer=buyer, checkpointer=c.checkpointer, llm_factory=c.llm_factory)
+
+
 def _spec(
     pattern_id: str,
     title: str,
@@ -146,6 +170,7 @@ def _spec(
     overview: bool = False,
     timeout_s: float = 90.0,
     lanes: tuple[str, ...] = (),
+    trace_view: Literal["graph", "sequence"] = "graph",
 ) -> PatternSpec:
     chat = mode == "chat"
     return PatternSpec(
@@ -160,6 +185,8 @@ def _spec(
         overview=overview,
         timeout_s=timeout_s,
         lanes=lanes,
+        trace_view=trace_view,
+        lifelines=paid_research_graph.LIFELINES if trace_view == "sequence" else (),
     )
 
 
@@ -213,6 +240,14 @@ PATTERNS: dict[str, PatternSpec] = {
                "Plan a 4-day trip to Cape Town from London for 2, 10–13 February 2027, budget R60,000"),
               edge_labels=lambda limit: swarm_graph.EDGE_LABELS, layout=swarm_graph.LAYOUT,
               timeout_s=240, lanes=swarm_graph.RESEARCHERS),
+        _spec("paid_research", "Payment on crypto rails: the agent buys data per call",
+              "The agent reads a price, decides to buy SEC company facts, and pays per call in test USDC over x402.",
+              "chat", _build_paid_research, "paid_research_agent",
+              ("How did Microsoft's revenue and net income move in its latest filing?",
+               "Compare Apple's and Nvidia's latest revenue.",
+               "What's Tesla's cash position?"),
+              edge_labels=lambda limit: paid_research_graph.EDGE_LABELS, layout=paid_research_graph.LAYOUT,
+              trace_view="sequence", timeout_s=120),
     )
 }
 

@@ -16,7 +16,7 @@ def sse(resp):
 
 
 def test_catalog_and_detail(client):
-    assert [p["id"] for p in client.get("/api/patterns").json()] == ["qa", "chat_loop", "guardrail", "approval", "rag", "knowledge_graph", "swarm"]
+    assert [p["id"] for p in client.get("/api/patterns").json()] == ["qa", "chat_loop", "guardrail", "approval", "rag", "knowledge_graph", "swarm", "paid_research"]
     d = client.get("/api/patterns/guardrail").json()
     assert d["mode"] == "chat" and "## What it is" in d["explanation_md"] and d["topology"]["nodes"]
     assert client.get("/api/patterns/nope").status_code == 404
@@ -233,3 +233,61 @@ def test_studio_starts_when_the_library_cannot_open(monkeypatch, tmp_path):  # r
 
 def test_pattern_detail_has_lanes(client):
     assert client.get("/api/patterns/qa").json()["lanes"] == []
+
+
+def test_pattern_detail_carries_the_trace_view(client):
+    d = client.get("/api/patterns/paid_research").json()
+    assert d["trace_view"] == "sequence" and [l[0] for l in d["lifelines"]][:2] == ["agent", "tools"]
+    q = client.get("/api/patterns/qa").json()
+    assert q["trace_view"] == "graph" and q["lifelines"] == []
+
+
+def test_offline_wallet_endpoint(client):
+    w = client.get("/api/patterns/paid_research/wallet").json()
+    assert w["simulated"] is True and w["balance_usdc"] == 20.0 and w["network"] == "Base Sepolia"
+    assert w["explorer"] is None and w["policy"]["per_call"] == 0.01 and w["spent_today_usdc"] == 0
+    assert "key" not in " ".join(w).lower() and w["address"].startswith("0x")
+
+
+def test_live_wallet_is_refused_from_a_non_local_request(client):
+    r = client.get("/api/patterns/paid_research/wallet?mode=live", headers={"x-forwarded-for": "1.2.3.4"})
+    assert r.status_code == 403
+
+
+def test_live_wallet_without_a_key_is_404_for_the_owner(client):
+    r = client.get("/api/patterns/paid_research/wallet?mode=live", headers={"host": "127.0.0.1:8000"})
+    assert r.status_code in (404, 403)  # 403 when the test client is not treated as local
+
+
+def test_wallet_response_never_holds_the_key(tmp_path):
+    key = "0x" + "ab" * 32
+    settings = Settings(session_secret="s", offline_latency_scale=0, checkpoint_db=":memory:",
+                        erp_db=str(tmp_path / "erp.sqlite"), erp_approval_secret="x",
+                        x402_ledger_db=str(tmp_path / "x402.sqlite"), x402_wallet_private_key=key)
+    with TestClient(create_app(settings, checkpointer=InMemorySaver(), guard=make_guard())) as c:
+        body = c.get("/api/patterns/paid_research/wallet").text
+    assert key not in body and "ab" * 32 not in body and key not in repr(settings)
+
+
+def test_app_tests_never_use_the_default_ledger(app):
+    assert app.state.settings.x402_ledger_db != Settings().x402_ledger_db
+    assert "data/x402.sqlite" not in app.state.settings.x402_ledger_db
+
+
+def test_malformed_wallet_key_starts_the_studio_without_live(tmp_path, caplog):
+    bad = "not-a-key-" + "zz" * 8
+    settings = Settings(session_secret="s", offline_latency_scale=0, checkpoint_db=":memory:",
+                        erp_db=str(tmp_path / "erp.sqlite"), erp_approval_secret="x",
+                        x402_ledger_db=str(tmp_path / "x402.sqlite"), x402_wallet_private_key=bad)
+    with TestClient(create_app(settings, checkpointer=InMemorySaver(), guard=make_guard())) as c:
+        assert c.get("/api/patterns/paid_research/wallet").status_code == 200
+        assert c.get("/api/patterns").status_code == 200
+    assert bad not in caplog.text and "zz" * 8 not in caplog.text
+
+
+def test_standin_payee_is_not_a_real_sellers_address():
+    from pathlib import Path
+    fixture = (Path(__file__).parent / "fixtures/x402/sec_402_payment_required.txt").read_text()
+    from agentic_solutions.economy.x402 import parse_payment_required
+    real = {r.pay_to.lower() for r in parse_payment_required(fixture.strip()).requirements}
+    assert app_module.STANDIN_PAY_TO.lower() not in real

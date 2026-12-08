@@ -1,0 +1,1322 @@
+{
+ "MSFT": {
+  "cik": "0000789019",
+  "name": "MICROSOFT CORP",
+  "tickers": [
+   "MSFT"
+  ],
+  "exchanges": [
+   "Nasdaq"
+  ],
+  "sic": "7372",
+  "sic_description": "Services-Prepackaged Software",
+  "fiscal_year_end": "0630",
+  "state_of_incorporation": "WA",
+  "xbrl_available": true,
+  "latest_annual": {
+   "revenue": {
+    "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "unit": "USD",
+    "value": 331839000000,
+    "start": "2025-07-01",
+    "end": "2026-06-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2026,
+    "fp": "FY",
+    "accession": "0001193125-26-323660"
+   },
+   "net_income": {
+    "concept": "NetIncomeLoss",
+    "unit": "USD",
+    "value": 133749000000,
+    "start": "2025-07-01",
+    "end": "2026-06-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2026,
+    "fp": "FY",
+    "accession": "0001193125-26-323660"
+   },
+   "operating_income": {
+    "concept": "OperatingIncomeLoss",
+    "unit": "USD",
+    "value": 155237000000,
+    "start": "2025-07-01",
+    "end": "2026-06-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2026,
+    "fp": "FY",
+    "accession": "0001193125-26-323660"
+   },
+   "eps_diluted": {
+    "concept": "EarningsPerShareDiluted",
+    "unit": "USD/shares",
+    "value": 17.95,
+    "start": "2025-07-01",
+    "end": "2026-06-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2026,
+    "fp": "FY",
+    "accession": "0001193125-26-323660"
+   },
+   "operating_cash_flow": {
+    "concept": "NetCashProvidedByUsedInOperatingActivities",
+    "unit": "USD",
+    "value": 182935000000,
+    "start": "2025-07-01",
+    "end": "2026-06-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2026,
+    "fp": "FY",
+    "accession": "0001193125-26-323660"
+   }
+  },
+  "latest_quarter": {
+   "revenue": {
+    "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "unit": "USD",
+    "value": 92279000000,
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0001193125-26-436133"
+   },
+   "net_income": {
+    "concept": "NetIncomeLoss",
+    "unit": "USD",
+    "value": 36629000000,
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0001193125-26-436133"
+   },
+   "operating_income": {
+    "concept": "OperatingIncomeLoss",
+    "unit": "USD",
+    "value": 45915000000,
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0001193125-26-436133"
+   },
+   "eps_diluted": {
+    "concept": "EarningsPerShareDiluted",
+    "unit": "USD/shares",
+    "value": 4.92,
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0001193125-26-436133"
+   },
+   "operating_cash_flow": {
+    "concept": "NetCashProvidedByUsedInOperatingActivities",
+    "unit": "USD",
+    "value": 58000000000,
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0001193125-26-436133"
+   }
+  },
+  "latest_balance": {
+   "assets": {
+    "concept": "Assets",
+    "unit": "USD",
+    "value": 779403000000,
+    "start": null,
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0001193125-26-436133"
+   },
+   "liabilities": {
+    "concept": "Liabilities",
+    "unit": "USD",
+    "value": 308894000000,
+    "start": null,
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0001193125-26-436133"
+   },
+   "stockholders_equity": {
+    "concept": "StockholdersEquity",
+    "unit": "USD",
+    "value": 470509000000,
+    "start": null,
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0001193125-26-436133"
+   },
+   "cash": {
+    "concept": "CashAndCashEquivalentsAtCarryingValue",
+    "unit": "USD",
+    "value": 20281000000,
+    "start": null,
+    "end": "2026-09-30",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0001193125-26-436133"
+   },
+   "shares_outstanding": {
+    "value": 7426194552,
+    "end": "2026-10-22",
+    "form": "10-Q",
+    "filed": "2026-10-28"
+   }
+  },
+  "recent_filings": [
+   {
+    "form": "8-K",
+    "filed": "2026-11-05",
+    "report_date": "2026-11-04",
+    "accession": "0001193125-26-448357",
+    "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526448357/d177209d8k.htm"
+   },
+   {
+    "form": "8-K",
+    "filed": "2026-11-04",
+    "report_date": "2026-10-29",
+    "accession": "0001193125-26-447173",
+    "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526447173/d178557d8k.htm"
+   },
+   {
+    "form": "424B2",
+    "filed": "2026-11-02",
+    "report_date": null,
+    "accession": "0001193125-26-442618",
+    "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526442618/d150456dexfilingfees.htm"
+   }
+  ],
+  "source": "SEC EDGAR (data.sec.gov), public information; values as reported in XBRL, not audited or adjusted by us.",
+  "retrieved_at": "2026-12-08T18:12:56.230Z"
+ },
+ "AAPL": {
+  "cik": "0000320193",
+  "name": "Apple Inc.",
+  "tickers": [
+   "AAPL"
+  ],
+  "exchanges": [
+   "Nasdaq"
+  ],
+  "sic": "3571",
+  "sic_description": "Electronic Computers",
+  "fiscal_year_end": "0927",
+  "state_of_incorporation": "CA",
+  "xbrl_available": true,
+  "latest_annual": {
+   "revenue": {
+    "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "unit": "USD",
+    "value": 416161000000,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "net_income": {
+    "concept": "NetIncomeLoss",
+    "unit": "USD",
+    "value": 112010000000,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_income": {
+    "concept": "OperatingIncomeLoss",
+    "unit": "USD",
+    "value": 133050000000,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "eps_diluted": {
+    "concept": "EarningsPerShareDiluted",
+    "unit": "USD/shares",
+    "value": 7.46,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_cash_flow": {
+    "concept": "NetCashProvidedByUsedInOperatingActivities",
+    "unit": "USD",
+    "value": 111482000000,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   }
+  },
+  "latest_quarter": {
+   "revenue": {
+    "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "unit": "USD",
+    "value": 102466000000,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "net_income": {
+    "concept": "NetIncomeLoss",
+    "unit": "USD",
+    "value": 27466000000,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_income": {
+    "concept": "OperatingIncomeLoss",
+    "unit": "USD",
+    "value": 32427000000,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "eps_diluted": {
+    "concept": "EarningsPerShareDiluted",
+    "unit": "USD/shares",
+    "value": 1.85,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_cash_flow": {
+    "concept": "NetCashProvidedByUsedInOperatingActivities",
+    "unit": "USD",
+    "value": 29728000000,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   }
+  },
+  "latest_balance": {
+   "assets": {
+    "concept": "Assets",
+    "unit": "USD",
+    "value": 359241000000,
+    "start": null,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "liabilities": {
+    "concept": "Liabilities",
+    "unit": "USD",
+    "value": 285508000000,
+    "start": null,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "stockholders_equity": {
+    "concept": "StockholdersEquity",
+    "unit": "USD",
+    "value": 73733000000,
+    "start": null,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "cash": {
+    "concept": "CashAndCashEquivalentsAtCarryingValue",
+    "unit": "USD",
+    "value": 35934000000,
+    "start": null,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "shares_outstanding": {
+    "value": 14776000000,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28"
+   }
+  },
+  "recent_filings": [
+   {
+    "form": "8-K",
+    "filed": "2026-11-05",
+    "report_date": "2026-11-04",
+    "accession": "0001193125-26-448357",
+    "url": "https://www.sec.gov/Archives/edgar/data/320193/000119312526448357/d177209d8k.htm"
+   },
+   {
+    "form": "8-K",
+    "filed": "2026-11-04",
+    "report_date": "2026-10-29",
+    "accession": "0001193125-26-447173",
+    "url": "https://www.sec.gov/Archives/edgar/data/320193/000119312526447173/d178557d8k.htm"
+   },
+   {
+    "form": "424B2",
+    "filed": "2026-11-02",
+    "report_date": null,
+    "accession": "0001193125-26-442618",
+    "url": "https://www.sec.gov/Archives/edgar/data/320193/000119312526442618/d150456dexfilingfees.htm"
+   }
+  ],
+  "source": "SEC EDGAR (data.sec.gov), public information; values as reported in XBRL, not audited or adjusted by us.",
+  "retrieved_at": "2026-12-08T18:12:56.230Z"
+ },
+ "NVDA": {
+  "cik": "0001045810",
+  "name": "NVIDIA CORP",
+  "tickers": [
+   "NVDA"
+  ],
+  "exchanges": [
+   "Nasdaq"
+  ],
+  "sic": "3674",
+  "sic_description": "Semiconductors & Related Devices",
+  "fiscal_year_end": "0126",
+  "state_of_incorporation": "DE",
+  "xbrl_available": true,
+  "latest_annual": {
+   "revenue": {
+    "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "unit": "USD",
+    "value": 215938000000,
+    "start": "2025-10-01",
+    "end": "2026-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2026,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "net_income": {
+    "concept": "NetIncomeLoss",
+    "unit": "USD",
+    "value": 120067000000,
+    "start": "2025-10-01",
+    "end": "2026-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2026,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_income": {
+    "concept": "OperatingIncomeLoss",
+    "unit": "USD",
+    "value": 130387000000,
+    "start": "2025-10-01",
+    "end": "2026-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2026,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "eps_diluted": {
+    "concept": "EarningsPerShareDiluted",
+    "unit": "USD/shares",
+    "value": 4.9,
+    "start": "2025-10-01",
+    "end": "2026-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2026,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_cash_flow": {
+    "concept": "NetCashProvidedByUsedInOperatingActivities",
+    "unit": "USD",
+    "value": 102718000000,
+    "start": "2025-10-01",
+    "end": "2026-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2026,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   }
+  },
+  "latest_quarter": {
+   "revenue": {
+    "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "unit": "USD",
+    "value": 57006000000,
+    "start": "2026-10-01",
+    "end": "2026-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "net_income": {
+    "concept": "NetIncomeLoss",
+    "unit": "USD",
+    "value": 31910000000,
+    "start": "2026-10-01",
+    "end": "2026-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_income": {
+    "concept": "OperatingIncomeLoss",
+    "unit": "USD",
+    "value": 36500000000,
+    "start": "2026-10-01",
+    "end": "2026-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "eps_diluted": {
+    "concept": "EarningsPerShareDiluted",
+    "unit": "USD/shares",
+    "value": 1.3,
+    "start": "2026-10-01",
+    "end": "2026-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_cash_flow": {
+    "concept": "NetCashProvidedByUsedInOperatingActivities",
+    "unit": "USD",
+    "value": 23750000000,
+    "start": "2026-10-01",
+    "end": "2026-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   }
+  },
+  "latest_balance": {
+   "assets": {
+    "concept": "Assets",
+    "unit": "USD",
+    "value": 206803000000,
+    "start": null,
+    "end": "2026-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "liabilities": {
+    "concept": "Liabilities",
+    "unit": "USD",
+    "value": 49510000000,
+    "start": null,
+    "end": "2026-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "stockholders_equity": {
+    "concept": "StockholdersEquity",
+    "unit": "USD",
+    "value": 157293000000,
+    "start": null,
+    "end": "2026-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "cash": {
+    "concept": "CashAndCashEquivalentsAtCarryingValue",
+    "unit": "USD",
+    "value": 10605000000,
+    "start": null,
+    "end": "2026-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "shares_outstanding": {
+    "value": 24300000000,
+    "end": "2026-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28"
+   }
+  },
+  "recent_filings": [
+   {
+    "form": "8-K",
+    "filed": "2026-11-05",
+    "report_date": "2026-11-04",
+    "accession": "0001193125-26-448357",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000119312526448357/d177209d8k.htm"
+   },
+   {
+    "form": "8-K",
+    "filed": "2026-11-04",
+    "report_date": "2026-10-29",
+    "accession": "0001193125-26-447173",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000119312526447173/d178557d8k.htm"
+   },
+   {
+    "form": "424B2",
+    "filed": "2026-11-02",
+    "report_date": null,
+    "accession": "0001193125-26-442618",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000119312526442618/d150456dexfilingfees.htm"
+   }
+  ],
+  "source": "SEC EDGAR (data.sec.gov), public information; values as reported in XBRL, not audited or adjusted by us.",
+  "retrieved_at": "2026-12-08T18:12:56.230Z"
+ },
+ "TSLA": {
+  "cik": "0001318605",
+  "name": "Tesla, Inc.",
+  "tickers": [
+   "TSLA"
+  ],
+  "exchanges": [
+   "Nasdaq"
+  ],
+  "sic": "3711",
+  "sic_description": "Motor Vehicles & Passenger Car Bodies",
+  "fiscal_year_end": "1231",
+  "state_of_incorporation": "TX",
+  "xbrl_available": true,
+  "latest_annual": {
+   "revenue": {
+    "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "unit": "USD",
+    "value": 97690000000,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "net_income": {
+    "concept": "NetIncomeLoss",
+    "unit": "USD",
+    "value": 7130000000,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_income": {
+    "concept": "OperatingIncomeLoss",
+    "unit": "USD",
+    "value": 6360000000,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "eps_diluted": {
+    "concept": "EarningsPerShareDiluted",
+    "unit": "USD/shares",
+    "value": 2.04,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_cash_flow": {
+    "concept": "NetCashProvidedByUsedInOperatingActivities",
+    "unit": "USD",
+    "value": 14750000000,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   }
+  },
+  "latest_quarter": {
+   "revenue": {
+    "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "unit": "USD",
+    "value": 28095000000,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "net_income": {
+    "concept": "NetIncomeLoss",
+    "unit": "USD",
+    "value": 1373000000,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_income": {
+    "concept": "OperatingIncomeLoss",
+    "unit": "USD",
+    "value": 1620000000,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "eps_diluted": {
+    "concept": "EarningsPerShareDiluted",
+    "unit": "USD/shares",
+    "value": 0.39,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_cash_flow": {
+    "concept": "NetCashProvidedByUsedInOperatingActivities",
+    "unit": "USD",
+    "value": 6240000000,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   }
+  },
+  "latest_balance": {
+   "assets": {
+    "concept": "Assets",
+    "unit": "USD",
+    "value": 122070000000,
+    "start": null,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "liabilities": {
+    "concept": "Liabilities",
+    "unit": "USD",
+    "value": 48390000000,
+    "start": null,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "stockholders_equity": {
+    "concept": "StockholdersEquity",
+    "unit": "USD",
+    "value": 73680000000,
+    "start": null,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "cash": {
+    "concept": "CashAndCashEquivalentsAtCarryingValue",
+    "unit": "USD",
+    "value": 16140000000,
+    "start": null,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "shares_outstanding": {
+    "value": 3216000000,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28"
+   }
+  },
+  "recent_filings": [
+   {
+    "form": "8-K",
+    "filed": "2026-11-05",
+    "report_date": "2026-11-04",
+    "accession": "0001193125-26-448357",
+    "url": "https://www.sec.gov/Archives/edgar/data/1318605/000119312526448357/d177209d8k.htm"
+   },
+   {
+    "form": "8-K",
+    "filed": "2026-11-04",
+    "report_date": "2026-10-29",
+    "accession": "0001193125-26-447173",
+    "url": "https://www.sec.gov/Archives/edgar/data/1318605/000119312526447173/d178557d8k.htm"
+   },
+   {
+    "form": "424B2",
+    "filed": "2026-11-02",
+    "report_date": null,
+    "accession": "0001193125-26-442618",
+    "url": "https://www.sec.gov/Archives/edgar/data/1318605/000119312526442618/d150456dexfilingfees.htm"
+   }
+  ],
+  "source": "SEC EDGAR (data.sec.gov), public information; values as reported in XBRL, not audited or adjusted by us.",
+  "retrieved_at": "2026-12-08T18:12:56.230Z"
+ },
+ "AMZN": {
+  "cik": "0001018724",
+  "name": "AMAZON COM INC",
+  "tickers": [
+   "AMZN"
+  ],
+  "exchanges": [
+   "Nasdaq"
+  ],
+  "sic": "5961",
+  "sic_description": "Retail-Catalog & Mail-Order Houses",
+  "fiscal_year_end": "1231",
+  "state_of_incorporation": "DE",
+  "xbrl_available": true,
+  "latest_annual": {
+   "revenue": {
+    "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "unit": "USD",
+    "value": 716924000000,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "net_income": {
+    "concept": "NetIncomeLoss",
+    "unit": "USD",
+    "value": 77670000000,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_income": {
+    "concept": "OperatingIncomeLoss",
+    "unit": "USD",
+    "value": 80050000000,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "eps_diluted": {
+    "concept": "EarningsPerShareDiluted",
+    "unit": "USD/shares",
+    "value": 7.17,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_cash_flow": {
+    "concept": "NetCashProvidedByUsedInOperatingActivities",
+    "unit": "USD",
+    "value": 139500000000,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   }
+  },
+  "latest_quarter": {
+   "revenue": {
+    "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "unit": "USD",
+    "value": 180169000000,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "net_income": {
+    "concept": "NetIncomeLoss",
+    "unit": "USD",
+    "value": 21187000000,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_income": {
+    "concept": "OperatingIncomeLoss",
+    "unit": "USD",
+    "value": 24500000000,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "eps_diluted": {
+    "concept": "EarningsPerShareDiluted",
+    "unit": "USD/shares",
+    "value": 1.95,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_cash_flow": {
+    "concept": "NetCashProvidedByUsedInOperatingActivities",
+    "unit": "USD",
+    "value": 35660000000,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   }
+  },
+  "latest_balance": {
+   "assets": {
+    "concept": "Assets",
+    "unit": "USD",
+    "value": 624894000000,
+    "start": null,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "liabilities": {
+    "concept": "Liabilities",
+    "unit": "USD",
+    "value": 338924000000,
+    "start": null,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "stockholders_equity": {
+    "concept": "StockholdersEquity",
+    "unit": "USD",
+    "value": 285970000000,
+    "start": null,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "cash": {
+    "concept": "CashAndCashEquivalentsAtCarryingValue",
+    "unit": "USD",
+    "value": 86810000000,
+    "start": null,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "shares_outstanding": {
+    "value": 10695000000,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28"
+   }
+  },
+  "recent_filings": [
+   {
+    "form": "8-K",
+    "filed": "2026-11-05",
+    "report_date": "2026-11-04",
+    "accession": "0001193125-26-448357",
+    "url": "https://www.sec.gov/Archives/edgar/data/1018724/000119312526448357/d177209d8k.htm"
+   },
+   {
+    "form": "8-K",
+    "filed": "2026-11-04",
+    "report_date": "2026-10-29",
+    "accession": "0001193125-26-447173",
+    "url": "https://www.sec.gov/Archives/edgar/data/1018724/000119312526447173/d178557d8k.htm"
+   },
+   {
+    "form": "424B2",
+    "filed": "2026-11-02",
+    "report_date": null,
+    "accession": "0001193125-26-442618",
+    "url": "https://www.sec.gov/Archives/edgar/data/1018724/000119312526442618/d150456dexfilingfees.htm"
+   }
+  ],
+  "source": "SEC EDGAR (data.sec.gov), public information; values as reported in XBRL, not audited or adjusted by us.",
+  "retrieved_at": "2026-12-08T18:12:56.230Z"
+ },
+ "GOOGL": {
+  "cik": "0001652044",
+  "name": "Alphabet Inc.",
+  "tickers": [
+   "GOOGL"
+  ],
+  "exchanges": [
+   "Nasdaq"
+  ],
+  "sic": "7370",
+  "sic_description": "Services-Computer Programming, Data Processing, Etc.",
+  "fiscal_year_end": "1231",
+  "state_of_incorporation": "DE",
+  "xbrl_available": true,
+  "latest_annual": {
+   "revenue": {
+    "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "unit": "USD",
+    "value": 402836000000,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "net_income": {
+    "concept": "NetIncomeLoss",
+    "unit": "USD",
+    "value": 132170000000,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_income": {
+    "concept": "OperatingIncomeLoss",
+    "unit": "USD",
+    "value": 129040000000,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "eps_diluted": {
+    "concept": "EarningsPerShareDiluted",
+    "unit": "USD/shares",
+    "value": 10.81,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_cash_flow": {
+    "concept": "NetCashProvidedByUsedInOperatingActivities",
+    "unit": "USD",
+    "value": 164713000000,
+    "start": "2024-10-01",
+    "end": "2025-09-30",
+    "form": "10-K",
+    "filed": "2026-07-29",
+    "fy": 2025,
+    "fp": "FY",
+    "accession": "0000000000-26-000001"
+   }
+  },
+  "latest_quarter": {
+   "revenue": {
+    "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "unit": "USD",
+    "value": 102346000000,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "net_income": {
+    "concept": "NetIncomeLoss",
+    "unit": "USD",
+    "value": 34979000000,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_income": {
+    "concept": "OperatingIncomeLoss",
+    "unit": "USD",
+    "value": 31270000000,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "eps_diluted": {
+    "concept": "EarningsPerShareDiluted",
+    "unit": "USD/shares",
+    "value": 2.87,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "operating_cash_flow": {
+    "concept": "NetCashProvidedByUsedInOperatingActivities",
+    "unit": "USD",
+    "value": 48400000000,
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2026,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   }
+  },
+  "latest_balance": {
+   "assets": {
+    "concept": "Assets",
+    "unit": "USD",
+    "value": 475374000000,
+    "start": null,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "liabilities": {
+    "concept": "Liabilities",
+    "unit": "USD",
+    "value": 119524000000,
+    "start": null,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "stockholders_equity": {
+    "concept": "StockholdersEquity",
+    "unit": "USD",
+    "value": 355850000000,
+    "start": null,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "cash": {
+    "concept": "CashAndCashEquivalentsAtCarryingValue",
+    "unit": "USD",
+    "value": 30708000000,
+    "start": null,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28",
+    "fy": 2027,
+    "fp": "Q1",
+    "accession": "0000000000-26-000001"
+   },
+   "shares_outstanding": {
+    "value": 12096000000,
+    "end": "2025-12-31",
+    "form": "10-Q",
+    "filed": "2026-10-28"
+   }
+  },
+  "recent_filings": [
+   {
+    "form": "8-K",
+    "filed": "2026-11-05",
+    "report_date": "2026-11-04",
+    "accession": "0001193125-26-448357",
+    "url": "https://www.sec.gov/Archives/edgar/data/1652044/000119312526448357/d177209d8k.htm"
+   },
+   {
+    "form": "8-K",
+    "filed": "2026-11-04",
+    "report_date": "2026-10-29",
+    "accession": "0001193125-26-447173",
+    "url": "https://www.sec.gov/Archives/edgar/data/1652044/000119312526447173/d178557d8k.htm"
+   },
+   {
+    "form": "424B2",
+    "filed": "2026-11-02",
+    "report_date": null,
+    "accession": "0001193125-26-442618",
+    "url": "https://www.sec.gov/Archives/edgar/data/1652044/000119312526442618/d150456dexfilingfees.htm"
+   }
+  ],
+  "source": "SEC EDGAR (data.sec.gov), public information; values as reported in XBRL, not audited or adjusted by us.",
+  "retrieved_at": "2026-12-08T18:12:56.230Z"
+ }
+}

@@ -123,7 +123,7 @@ The interface uses the Blueprint design system (`docs/superpowers/specs/2026-11-
 - Old links still work: `#qa`, `#chat_loop`, `#guardrail` and `#human_in_loop` redirect to their new routes (a remembered conversation restores). An unknown route shows the catalog with a "That pattern wasn't found" notice.
 - The catalog is served read-only at `GET /api/catalog` and `GET /api/catalog/<category>/<pattern>`.
 
-### The 21 patterns
+### The 22 patterns
 
 | Category | Question | Patterns |
 | --- | --- | --- |
@@ -132,6 +132,7 @@ The interface uses the Blueprint design system (`docs/superpowers/specs/2026-11-
 | Memory | What must it remember? | Session **(live)**, Episodic, Retrieval Augmented Generation (RAG) **(live)**, Knowledge Graph |
 | Execution | How does it act and run? | Tool Use (opens ReAct), Routing, Workflow, Event Driven, Autonomous |
 | Governance | How is it kept safe and accountable? | Guardrails **(live)**, Approval **(live)**, Audit, Review |
+| Agent economy | How does the agent pay for what it uses? | Payment on crypto rails **(live)** |
 
 The taxonomy lives in `web/catalog.yaml`, loaded and checked by `web/catalog.py`. An entry is "live" when its `demo` id is a key of `registry.PATTERNS`; nothing else stores that status.
 
@@ -308,6 +309,40 @@ python -m agentic_solutions.agents.approval_agent
 The CLI uses Claude, so it needs `ANTHROPIC_API_KEY`. It runs the ERP in-process unless `ERP_MCP_URL` is set, in which case `ERP_APPROVAL_SECRET` is required too. Larger orders stop and ask you to approve, edit or reject. Type "stop" to quit.
 
 In `langgraph.json`, the `approval_agent` graph connects to a separate ERP server, so `langgraph dev` needs `ERP_MCP_URL` and `ERP_APPROVAL_SECRET` set (for example in `.env`).
+
+## Test wallet for the Agent economy pattern
+
+The Payment on crypto rails demo pays in test USDC on Base Sepolia, a test network. Offline runs need none of this. Set it up only to run the pattern live.
+
+1. Install the extra: `pip install -e ".[providers,economy]"`.
+2. Make a test wallet with a key used only for this demo. This script writes the key and address to `.env` and prints only the address. Run it once; it appends, so do not run it twice.
+
+   ```python
+   from eth_account import Account
+
+   wallet = Account.create()
+   with open(".env", "a") as env:
+       env.write("\n")  # so the key never joins the last line of an existing .env
+       env.write(f"X402_WALLET_PRIVATE_KEY={wallet.key.hex()}\n")
+       env.write(f"X402_WALLET_ADDRESS={wallet.address}\n")
+   print(wallet.address)
+   ```
+
+3. Get test USDC at https://faucet.circle.com. Choose Base Sepolia and USDC, paste the address, and request the funds. About 20 test USDC is plenty: each purchase costs about $0.003.
+4. The first two names are now in `.env`. The rest are optional settings:
+
+| Name | Meaning |
+|---|---|
+| `X402_WALLET_PRIVATE_KEY` | The wallet's private key. Needed for live runs only. |
+| `X402_WALLET_ADDRESS` | The wallet's public address. |
+| `X402_RPC_URL` | Optional. The Base Sepolia RPC used to read the balance. Default `https://sepolia.base.org`. |
+| `X402_SEC_URL` | Optional. The live SEC company facts service. |
+| `X402_LEDGER_DB` | Optional. The SQLite file of payments. Default `./data/x402.sqlite`. |
+| `X402_MAX_PER_CALL_USD` | Optional. Most the wallet pays per call. Default `0.01`. |
+| `X402_MAX_PER_CHAT_USD` | Optional. Most it pays in one chat. Default `0.05`. |
+| `X402_MAX_PER_DAY_USD` | Optional. Most it pays per UTC day, across all users. Default `1.00`. |
+
+The wallet refuses any network or asset other than test USDC on Base Sepolia, and checks every limit before it signs. Without a key, live runs of this pattern are refused with a plain message and offline runs still work.
 
 ## RAG demo and the library
 

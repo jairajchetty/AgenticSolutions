@@ -30,7 +30,7 @@ log = logging.getLogger(__name__)
 
 RunStatus = Literal["completed", "paused", "error"]  # M3 adds "budget_exhausted"
 _HIDDEN_NODES = {"__start__", "__end__"}
-_CUSTOM_EVENTS = {"lane", "handoff", "report"}  # what a node may add to the trace
+_CUSTOM_EVENTS = {"lane", "handoff", "report", "seq", "wallet"}  # what a node may add to the trace
 _PROVIDER_MODULES = ("anthropic", "openai")  # matched by name, so neither SDK is imported here
 RUN_FAILED = "The run failed."
 

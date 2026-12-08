@@ -879,6 +879,63 @@ SWARM = Script(
     fallback=lambda _messages: _fallback("I plan Cape Town trips with a team of agents."),
 )
 
+# --- Paid research: the agent prices, buys and answers from the stand-in's facts ---
+
+_COMPANIES = {"microsoft": "MSFT", "apple": "AAPL", "nvidia": "NVDA", "tesla": "TSLA",
+              "amazon": "AMZN", "google": "GOOGL", "alphabet": "GOOGL"}
+_TICKER_WORD = re.compile(r"\b(?:" + "|".join(_COMPANIES) + r")\b|\b(?:MSFT|AAPL|NVDA|TSLA|AMZN|GOOGL)\b",
+                          re.IGNORECASE)
+_RECEIPT = re.compile(r"^Receipt: (- .+)$", re.M)
+
+
+def _paid_tickers(question: str) -> list[str]:
+    found: list[str] = []
+    for word in _TICKER_WORD.findall(question):
+        ticker = _COMPANIES.get(word.lower(), word.upper())
+        if ticker not in found:
+            found.append(ticker)
+    return found or ["MSFT"]
+
+
+def _paid_results(messages: list[BaseMessage], tool: str) -> list[str]:
+    _, this_turn = _this_turn(messages)
+    return [_text_of(m) for m in this_turn if m.type == "tool" and getattr(m, "name", None) == tool]
+
+
+def _paid_answer(messages: list[BaseMessage]) -> str:
+    bought = _paid_results(messages, "buy_company_facts")
+    prices = _paid_results(messages, "get_price")
+    lines = []
+    if bought:
+        lines.append("Here is what the purchased filings show.")
+        lines.extend(r.split("\nReceipt:")[0] for r in bought)
+    elif prices:
+        lines.append(prices[0])
+    receipts = [m.group(1) for r in bought for m in _RECEIPT.finditer(r)]
+    refusals = [r for r in bought if r.startswith(("Refused", "Error"))]
+    lines.extend(refusals)
+    lines.append("This answer is scripted from sample data; the signature and the wallet's checks are real; settlement is simulated.")
+    lines.append("Paid:")
+    lines.extend(receipts or ["- none"])
+    return "\n".join(lines)
+
+
+def _paid_step(messages: list[BaseMessage]) -> str | AIMessage:
+    question, _ = _this_turn(messages)
+    tickers = _paid_tickers(question)
+    prices = _paid_results(messages, "get_price")
+    if not prices:
+        return AIMessage("", tool_calls=[
+            {"name": "get_price", "args": {"ticker": t}, "id": f"p{i}"} for i, t in enumerate(tickers)])
+    if _paid_results(messages, "buy_company_facts") or all(p.startswith("Error") for p in prices):
+        return _paid_answer(messages)
+    return AIMessage("", tool_calls=[
+        {"name": "buy_company_facts", "args": {"ticker": t, "max_price_usd": 0.01}, "id": f"b{i}"}
+        for i, t in enumerate(tickers)])
+
+
+PAID_RESEARCH = Script(rules=(Rule(lambda _text: True, _paid_step),), fallback=_paid_answer)
+
 SCRIPTS: dict[str, Script] = {
     "qa": QA,
     "chat_loop": CHAT_LOOP,
@@ -887,4 +944,5 @@ SCRIPTS: dict[str, Script] = {
     "rag": RAG,
     "knowledge_graph": KNOWLEDGE_GRAPH,
     "swarm": SWARM,
+    "paid_research": PAID_RESEARCH,
 }

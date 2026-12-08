@@ -69,7 +69,7 @@ def test_approval_layout_places_every_node():
 
 def test_fixed_layouts():
     # Approval and RAG are hand-placed: their labelled edges collide in the automatic layout.
-    assert {pid for pid, s in PATTERNS.items() if s.layout} == {"approval", "rag", "knowledge_graph", "swarm"}
+    assert {pid for pid, s in PATTERNS.items() if s.layout} == {"approval", "rag", "knowledge_graph", "swarm", "paid_research"}
 
 
 def test_rag_layout_places_every_node_and_bends_both_pairs():

@@ -13,13 +13,14 @@ const all = catalog.categories.flatMap((c) => c.patterns.map((p) => ({ p, c })))
 const hits = (q) => all.filter(({ p, c }) => matches(q, p, c)).map(({ p }) => p.route);
 
 test("the fixture is the full catalog", () => {
-  assert.equal(all.length, 21);
+  assert.equal(all.length, 22);
 });
 
 test("problem statements find their pattern (Review Focus 1)", () => {
   assert.deepEqual(hits("remember users"), ["memory/episodic"]);
   assert.ok(hits("human sign-off").includes("governance/approval"));
-  assert.deepEqual(hits("HITL"), ["governance/approval"]);
+  // Payment on crypto rails builds on Approval, so it matches through Approval's aliases.
+  assert.deepEqual(hits("HITL"), ["governance/approval", "economy/crypto-rails"]);
   assert.ok(hits("RAG").includes("memory/rag"));
   // Reflection, plus the composites built on it (through its alias).
   assert.deepEqual(hits("evaluator-optimizer"),
@@ -34,12 +35,12 @@ test("word order does not matter, and every word must match", () => {
 });
 
 test("an empty or blank query matches everything", () => {
-  assert.equal(hits("").length, 21);
-  assert.equal(hits("   ").length, 21);
+  assert.equal(hits("").length, 22);
+  assert.equal(hits("   ").length, 22);
 });
 
 test("matching is case-insensitive and splits on punctuation other than -", () => {
-  assert.deepEqual(hits("hitl"), ["governance/approval"]);
+  assert.deepEqual(hits("hitl"), ["governance/approval", "economy/crypto-rails"]);
   assert.deepEqual(hits("remember, users!"), ["memory/episodic"]);
 });
 

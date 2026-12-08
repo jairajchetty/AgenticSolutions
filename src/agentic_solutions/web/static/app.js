@@ -9,7 +9,7 @@
 // for it and runs messages through `streamRun`. Otherwise the Guide-only view
 // shows.
 import {
-  ApiError, createThread as postThread, getCatalog, getCatalogPage, getPattern, getSession, getState, streamRun,
+  ApiError, createThread as postThread, getCatalog, getCatalogPage, getPattern, getSession, getState, getWallet, streamRun,
 } from "./api.js";
 import { renderGuide, renderInlineCode, splitPurpose, useCaseBlocks } from "./guide.js";
 import { setupOverview } from "./overview.js";
@@ -18,6 +18,8 @@ import { ABOUT, bindContact } from "./about.js";
 import { buildHero, playHero } from "./hero.js";
 import { createGraph } from "./graph.js";
 import { createTrace } from "./trace.js";
+import { createSequence } from "./sequence.js";
+import { createWalletPanel, createWalletSync } from "./wallet.js";
 import { createConsole } from "./console.js";
 import { formatHash, parseHash } from "./router.js";
 import { OFFLINE_ID, badgeText, menuOptions, rememberedChoice } from "./models.js";
@@ -320,6 +322,12 @@ function storeChoice(id) {
   try { sessionStorage.setItem(MODEL_KEY, id); } catch { /* storage may be blocked */ }
 }
 
+// The wallet panel follows the model of the conversation on screen: offline shows the
+// simulated wallet, a live model the real one. A menu change waits for the next chat. A live wallet that can't be read gets one plain line.
+function refreshWallet(b, model = chosenModel()) {
+  return b.walletSync?.refresh(model);
+}
+
 function renderMenu() {
   const menu = $("model-menu");
   const select = $("model-select");
@@ -466,6 +474,8 @@ function dispatch(b, evt) {
     default:
       break;
   }
+  g.onEvent?.(evt);
+  b.wallet?.onEvent(evt);
   b.trace.onEvent(evt);
   b.console.onEvent(evt);
 }
@@ -474,6 +484,9 @@ function dispatch(b, evt) {
 function restoreBench(b, saved, { fresh = false } = {}) {
   if (saved.model) setBadge(saved.model);
   b.graph.reset();
+  b.graph.load?.(saved.values?.sequence ?? []);
+  b.wallet?.load(saved.values?.payments ?? []);
+  if (saved.model) refreshWallet(b, saved.model);
   if (saved.paused) b.graph.setNodeState(saved.paused.node, "paused");
   if (saved.ended) b.graph.setNodeState("__end__", "done");
   b.trace.restore(saved, { fresh });
@@ -689,6 +702,7 @@ async function startNewChat(b) {
   showThreadCaption(b, null, null);
   $("model-note").textContent = "";
   setBadge(chosenModel());
+  b.walletSync?.newChat(chosenModel());  // clear the payments and read the wallet of the model now chosen
   b.console.setBusy(false);
   if (b.pattern.mode === "chat") await primeChat(b, gen);
 }
@@ -700,6 +714,7 @@ function leaveBench() {
   if (!bench) return;
   bench.abort.abort();
   bench.console.setBusy(true);  // a send now would run on the page being left
+  bench.wallet?.destroy();
   bench.graph.destroy();  // no live Cytoscape instance outlives its page
   bench = null;
   benchToken++;
@@ -716,7 +731,14 @@ async function openBench(pattern) {
   };
   bench = b;
   const gen = ++chatGen;
-  b.graph = createGraph($("trace-graph"), pattern.topology);
+  b.graph = pattern.trace_view === "sequence"
+    ? createSequence($("trace-graph"), pattern.lifelines)
+    : createGraph($("trace-graph"), pattern.topology);
+  if (pattern.trace_view === "sequence") {
+    b.wallet = createWalletPanel($("trace-wallet"));
+    b.walletSync = createWalletSync(b.wallet, (mode) => getWallet(pattern.id, mode), () => b.token === benchToken);
+    refreshWallet(b);
+  }
   b.trace = createTrace($("trace-timeline"), $("trace-state"), { onSelect: (node) => b.graph.highlight(node) });
   b.console = createConsole($("console"), {
     mode: pattern.mode,
