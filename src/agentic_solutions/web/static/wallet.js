@@ -1,6 +1,8 @@
 // The wallet panel (Agent economy): balance, policy use and one line per
 // payment, under the sequence diagram. Text is set with textContent only.
 
+import { walletMode } from "./models.js";
+
 const EXPLORER = "https://sepolia.basescan.org";
 
 const usd = (n) => Math.abs(Number(n) || 0).toFixed(3);
@@ -24,6 +26,37 @@ export function latestOnly() {
   return () => {
     const mine = ++current;
     return () => mine === current;
+  };
+}
+
+// Keeps the panel in step with the chat on screen. `fetchWallet(mode)` is the real API call;
+// `isCurrent()` says whether the page is still the one that asked. A slower earlier answer
+// never overwrites a newer one. A model change alone does nothing here: the chat keeps its mode.
+export function createWalletSync(panel, fetchWallet, isCurrent = () => true) {
+  const next = latestOnly();
+  let shownMode = null;
+
+  async function refresh(model, { force = false } = {}) {
+    const mode = walletMode(model);
+    if (!force && mode === shownMode) return;  // already showing (or fetching) this mode
+    shownMode = mode;
+    const latest = next();
+    const fresh = () => isCurrent() && latest();
+    try {
+      const info = await fetchWallet(mode);
+      if (fresh()) panel.show(info);
+    } catch {
+      if (fresh()) panel.showMessage(mode === "live" ? "The live wallet isn't set up." : "The wallet isn't available.");
+    }
+  }
+
+  return {
+    refresh,
+    // New chat: drop the payments and ask the server again, whatever the mode was.
+    newChat(model) {
+      panel.load([]);
+      return refresh(model, { force: true });
+    },
   };
 }
 

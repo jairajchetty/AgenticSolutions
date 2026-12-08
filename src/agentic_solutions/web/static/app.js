@@ -19,10 +19,10 @@ import { buildHero, playHero } from "./hero.js";
 import { createGraph } from "./graph.js";
 import { createTrace } from "./trace.js";
 import { createSequence } from "./sequence.js";
-import { createWalletPanel, latestOnly } from "./wallet.js";
+import { createWalletPanel, createWalletSync } from "./wallet.js";
 import { createConsole } from "./console.js";
 import { formatHash, parseHash } from "./router.js";
-import { OFFLINE_ID, badgeText, menuOptions, rememberedChoice, walletMode } from "./models.js";
+import { OFFLINE_ID, badgeText, menuOptions, rememberedChoice } from "./models.js";
 
 const NOT_FOUND_TEXT = "That pattern wasn't found";
 const HOME = "home";  // requestedRoute while the catalog home is showing
@@ -324,20 +324,8 @@ function storeChoice(id) {
 
 // The wallet panel follows the model of the conversation on screen: offline shows the
 // simulated wallet, a live model the real one. A menu change waits for the next chat. A live wallet that can't be read gets one plain line.
-async function refreshWallet(b, model = chosenModel()) {
-  if (!b.wallet) return;
-  const mode = walletMode(model);
-  if (mode === b.walletMode && b.walletShown) return;  // already showing (or fetching) this mode
-  b.walletMode = mode;
-  b.walletShown = true;
-  const current = b.walletReq();  // a slower earlier response must not overwrite a newer one
-  const fresh = () => b.token === benchToken && current();
-  try {
-    const info = await getWallet(b.pattern.id, mode);
-    if (fresh()) b.wallet.show(info);
-  } catch {
-    if (fresh()) b.wallet.showMessage(mode === "live" ? "The live wallet isn't set up." : "The wallet isn't available.");
-  }
+function refreshWallet(b, model = chosenModel()) {
+  return b.walletSync?.refresh(model);
 }
 
 function renderMenu() {
@@ -364,7 +352,6 @@ function renderSession(session) {
     state.choice = rememberedChoice($("model-select").value, state.options);
     storeChoice(state.choice);
     $("model-note").textContent = NEXT_CHAT_NOTE;
-    if (bench?.wallet && !state.threadId) refreshWallet(bench);  // a running chat keeps its own wallet
     if (!state.threadId) setBadge(chosenModel());  // nothing on screen yet: show what will run
   });
   if (session.max_input_chars) $("console-text").maxLength = session.max_input_chars;  // the server's limit
@@ -715,7 +702,7 @@ async function startNewChat(b) {
   showThreadCaption(b, null, null);
   $("model-note").textContent = "";
   setBadge(chosenModel());
-  if (b.wallet) refreshWallet(b);  // a new chat starts with the model now chosen
+  b.walletSync?.newChat(chosenModel());  // clear the payments and read the wallet of the model now chosen
   b.console.setBusy(false);
   if (b.pattern.mode === "chat") await primeChat(b, gen);
 }
@@ -749,7 +736,7 @@ async function openBench(pattern) {
     : createGraph($("trace-graph"), pattern.topology);
   if (pattern.trace_view === "sequence") {
     b.wallet = createWalletPanel($("trace-wallet"));
-    b.walletReq = latestOnly();
+    b.walletSync = createWalletSync(b.wallet, (mode) => getWallet(pattern.id, mode), () => b.token === benchToken);
     refreshWallet(b);
   }
   b.trace = createTrace($("trace-timeline"), $("trace-state"), { onSelect: (node) => b.graph.highlight(node) });

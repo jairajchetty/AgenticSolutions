@@ -86,3 +86,66 @@ test("a live wallet header is unchanged", () => {
   assert.match(el.text(), /Wallet\|0x7c80…0775\|Base Sepolia/);
   assert.doesNotMatch(el.text(), /imulated/);
 });
+
+import { createWalletSync } from "../../src/agentic_solutions/web/static/wallet.js";
+
+const OFF = { id: "offline", label: "Offline (scripted)" };
+const LIVE = { id: "claude-haiku", label: "Claude Haiku 5.5" };
+
+function rig() {
+  const el = new Stub("div");
+  const panel = createWalletPanel(el);
+  const calls = [];
+  const sync = createWalletSync(panel, async (mode) => {
+    calls.push(mode);
+    return { ...INFO, simulated: mode === "offline", balance_usdc: calls.length };
+  });
+  return { el, panel, calls, sync };
+}
+
+test("New chat clears the payments", async () => {
+  const { el, panel, sync } = rig();
+  await sync.refresh(OFF);
+  panel.onEvent(EVT);
+  assert.match(el.text(), /MSFT/);
+  await sync.newChat(OFF);
+  assert.doesNotMatch(el.text(), /MSFT/);
+  assert.match(el.text(), /Used: \$0\.000 this chat/);
+});
+
+test("New chat fetches the wallet again even when the mode is unchanged", async () => {
+  const { calls, sync } = rig();
+  await sync.refresh(OFF);
+  await sync.refresh(OFF);   // same mode: no new fetch
+  assert.deepEqual(calls, ["offline"]);
+  await sync.newChat(OFF);
+  await sync.newChat(OFF);
+  assert.deepEqual(calls, ["offline", "offline", "offline"]);
+  await sync.newChat(LIVE);
+  assert.equal(calls.at(-1), "live");
+});
+
+test("a model change without New chat fetches nothing and leaves the panel alone", async () => {
+  const { el, panel, calls, sync } = rig();
+  await sync.refresh(OFF);
+  panel.onEvent(EVT);
+  const before = el.text();
+  // The menu changing is not an event the sync sees; the chat's own refreshes keep the chat's mode.
+  await sync.refresh(OFF);
+  assert.deepEqual(calls, ["offline"]);
+  assert.equal(el.text(), before);
+});
+
+test("a slower earlier answer cannot overwrite a newer one", async () => {
+  const el = new Stub("div");
+  const panel = createWalletPanel(el);
+  const waits = [];
+  const sync = createWalletSync(panel, (mode) => new Promise((res) => waits.push(() => res({ ...INFO, simulated: mode === "offline", balance_usdc: mode === "live" ? 5 : 7 }))));
+  const first = sync.refresh(OFF);
+  const second = sync.newChat(LIVE);
+  waits[1]();
+  await second;
+  waits[0]();
+  await first;
+  assert.match(el.text(), /5\.000 USDC/);
+});
