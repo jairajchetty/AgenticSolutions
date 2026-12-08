@@ -30,3 +30,11 @@ test("badgeText names the conversation's model", () => {
   assert.equal(badgeText(null), "Offline (scripted)");
   assert.equal(badgeText(HAIKU), "Live · Claude Haiku 5.5");
 });
+
+import { walletMode } from "../../src/agentic_solutions/web/static/models.js";
+
+test("walletMode: offline or no model is simulated, any other model is live", () => {
+  assert.equal(walletMode(OFFLINE), "offline");
+  assert.equal(walletMode(null), "offline");
+  assert.equal(walletMode(HAIKU), "live");
+});

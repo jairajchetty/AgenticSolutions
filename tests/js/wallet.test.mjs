@@ -64,3 +64,25 @@ test("a payment after a failed fetch still shows beside the message", () => {
   assert.match(el.text(), /isn't set up/);
   assert.match(el.text(), /MSFT/);
 });
+
+const INFO = { address: "0x7c80E6009d009c036BF93eF8416723d7C0D80775", network: "Base Sepolia", balance_usdc: 19.991,
+               policy: { per_call: 0.01, per_chat: 0.05, per_day: 1 }, spent_today_usdc: 0 };
+
+test("a simulated wallet says so, with no explorer link", () => {
+  const el = new Stub("div");
+  const panel = createWalletPanel(el);
+  panel.show({ ...INFO, simulated: true });
+  const links = [];
+  (function walk(n) { if (n.tag === "a") links.push(n); n.kids.forEach(walk); })(el);
+  assert.match(el.text(), /Simulated wallet \(offline\)\|0x7c80…0775\|Base Sepolia/);
+  assert.match(el.text(), /balance is simulated and resets when the server restarts/);
+  assert.equal(links.length, 0);
+});
+
+test("a live wallet header is unchanged", () => {
+  const el = new Stub("div");
+  const panel = createWalletPanel(el);
+  panel.show({ ...INFO, simulated: false });
+  assert.match(el.text(), /Wallet\|0x7c80…0775\|Base Sepolia/);
+  assert.doesNotMatch(el.text(), /imulated/);
+});

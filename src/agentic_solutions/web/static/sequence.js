@@ -5,10 +5,12 @@
 // Every piece of text is set with textContent on SVG elements, never as markup.
 
 const SVG = "http://www.w3.org/2000/svg";
-const WIDTH = 1100;
-const MARGIN = 80;
+// About the width the column has on a desktop screen, so the text is shown near its set size.
+const WIDTH = 900;
+const MARGIN = 66;
 const HEAD_H = 44;
-const ROW_H = 34;
+const ROW_H = 40;
+const LINE_H = 17;
 const DIVIDER_H = 34;
 const REPORTED_NOTE = "reported by the service";
 const SUBTITLES = {
@@ -95,29 +97,39 @@ export function createSequence(container, lifelines) {
       }
       inReported = row.kind === "reported";
       if (row.kind === "note" || x1 === x2) {
-        const lines = wrap(row.label, 44);
-        const w = Math.min(380, Math.max(...lines.map((l) => l.length)) * 6.4 + 16);
-        const h = lines.length * 15 + 8;
+        const lines = wrap(row.label, 34);
+        const w = Math.min(330, Math.max(...lines.map((l) => l.length)) * 7.6 + 16);
+        const h = lines.length * 18 + 8;
         const bx = Math.min(Math.max(x1 - 8, 4), WIDTH - w - 4);
         g.append(el("rect", { class: "seq-note", x: bx, y: y - 12, width: w, height: h, rx: 4 }));
-        lines.forEach((l, i) => g.append(el("text", { class: "seq-note-text", x: bx + 8, y: y + 2 + i * 15 }, l)));
-        g.append(el("circle", { class: "seq-step", cx: bx - 12, cy: y - 2, r: 8 }));
+        lines.forEach((l, i) => g.append(el("text", { class: "seq-note-text", x: bx + 8, y: y + 2 + i * 18 }, l)));
+        g.append(el("circle", { class: "seq-step", cx: bx - 12, cy: y - 2, r: 10 }));
         g.append(el("text", { class: "seq-n", x: bx - 12, y: y + 2, "text-anchor": "middle" }, row.n));
         y += h + 12;
       } else {
         const dir = x2 > x1 ? 1 : -1;
-        g.append(el("circle", { class: "seq-step", cx: Math.min(x1, x2) + 16, cy: y - 12, r: 8 }));
-        g.append(el("text", { class: "seq-n", x: Math.min(x1, x2) + 16, y: y - 8, "text-anchor": "middle" }, row.n));
+        g.append(el("circle", { class: "seq-step", cx: Math.min(x1, x2) + 16, cy: y - 14, r: 10 }));
+        g.append(el("text", { class: "seq-n", x: Math.min(x1, x2) + 16, y: y - 9, "text-anchor": "middle" }, row.n));
         g.append(el("line", {
           class: `seq-line seq-line-${row.kind}`,
           x1, y1: y, x2: x2 - dir * 4, y2: y,
           "marker-end": row.kind === "return" ? "url(#seq-ar)" : "url(#seq-ah)",
         }));
         const small = row.kind === "return";
-        // The step number sits at the arrow's left end: keep the label clear of it and of the next column.
-        const room = Math.abs(x2 - x1) - 44;
-        g.append(el("text", { class: small ? "seq-ret-text" : "seq-label", x: (x1 + x2) / 2 + (dir > 0 ? 8 : 0), y: y - 6, "text-anchor": "middle" },
-          fit(row.label, room, small ? 5.4 : 6.2)));
+        // The step number sits at the arrow's left end: the label starts to its right and stays clear of the next column.
+        // A long label takes a second line (the full text stays in the hover title).
+        const room = Math.abs(x2 - x1) - 40;
+        const charWidth = small ? 7.4 : 7.6;
+        const all = wrap(row.label, Math.max(4, Math.floor(room / charWidth)));
+        const lines = all.slice(0, 2);
+        if (all.length > 2) lines[1] += "…";
+        lines.forEach((l, i) => {
+          g.append(el("text", {
+            class: small ? "seq-ret-text" : "seq-label",
+            x: Math.min(x1, x2) + 32, y: y - 6 - (lines.length - 1 - i) * LINE_H,
+          }, fit(l, room, charWidth)));
+        });
+        y += (lines.length - 1) * LINE_H;
         y += ROW_H;
       }
       body.append(g);
@@ -144,7 +156,7 @@ export function createSequence(container, lifelines) {
       const x = xs[id];
       svg.append(el("line", { class: "seq-lifeline", x1: x, y1: top, x2: x, y2: height }));
       strip.append(el("line", { class: "seq-lifeline", x1: x, y1: HEAD_H + 10, x2: x, y2: top }));
-      strip.append(el("rect", { class: `seq-head seq-head-${id}`, x: x - 60, y: 10, width: 120, height: HEAD_H, rx: 5 }));
+      strip.append(el("rect", { class: `seq-head seq-head-${id}`, x: x - 58, y: 10, width: 116, height: HEAD_H, rx: 5 }));
       strip.append(el("text", { class: "seq-head-name", x, y: 30, "text-anchor": "middle" }, label));
       if (SUBTITLES[id]) strip.append(el("text", { class: "seq-head-sub", x, y: 46, "text-anchor": "middle" }, SUBTITLES[id]));
     }

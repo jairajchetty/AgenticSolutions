@@ -51,7 +51,7 @@ export function createWalletPanel(container) {
 
   function renderInfo() {
     const head = add(container, "div", "wallet-head");
-    add(head, "span", "wallet-title", "Wallet");
+    add(head, "span", "wallet-title", info.simulated ? "Simulated wallet (offline)" : "Wallet");
     if (info.address) {
       if (info.simulated) {
         add(head, "span", "wallet-addr", shortAddress(info.address));
@@ -62,8 +62,9 @@ export function createWalletPanel(container) {
         a.rel = "noopener noreferrer";
       }
     }
-    add(head, "span", "wallet-net", info.simulated ? "simulated, offline" : info.network ?? "Base Sepolia");
+    add(head, "span", "wallet-net", info.network ?? "Base Sepolia");
     add(container, "p", "wallet-balance", balance == null ? "Balance unavailable" : `${Number(balance).toFixed(3)} USDC`);
+    if (info.simulated) add(container, "p", "wallet-policy", "The balance is simulated and resets when the server restarts.");
 
     const policy = info.policy;
     if (policy) {

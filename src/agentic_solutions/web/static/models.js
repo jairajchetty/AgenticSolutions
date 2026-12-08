@@ -23,3 +23,8 @@ export function badgeText(model) {
   if (!model || model.id === OFFLINE_ID) return OFFLINE_LABEL;
   return `Live · ${model.label}`;
 }
+
+// Which wallet the panel shows: offline runs use the simulated one, a live model the real one.
+export function walletMode(model) {
+  return !model || model.id === OFFLINE_ID ? "offline" : "live";
+}

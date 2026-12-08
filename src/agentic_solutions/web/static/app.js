@@ -22,7 +22,7 @@ import { createSequence } from "./sequence.js";
 import { createWalletPanel, latestOnly } from "./wallet.js";
 import { createConsole } from "./console.js";
 import { formatHash, parseHash } from "./router.js";
-import { OFFLINE_ID, badgeText, menuOptions, rememberedChoice } from "./models.js";
+import { OFFLINE_ID, badgeText, menuOptions, rememberedChoice, walletMode } from "./models.js";
 
 const NOT_FOUND_TEXT = "That pattern wasn't found";
 const HOME = "home";  // requestedRoute while the catalog home is showing
@@ -322,11 +322,11 @@ function storeChoice(id) {
   try { sessionStorage.setItem(MODEL_KEY, id); } catch { /* storage may be blocked */ }
 }
 
-// The wallet panel follows the model: offline shows the simulated wallet, a
-// live model the real one. A live wallet that can't be read gets one plain line.
+// The wallet panel follows the model of the conversation on screen: offline shows the
+// simulated wallet, a live model the real one. A menu change waits for the next chat. A live wallet that can't be read gets one plain line.
 async function refreshWallet(b, model = chosenModel()) {
   if (!b.wallet) return;
-  const mode = !model || model.id === OFFLINE_ID ? "offline" : "live";
+  const mode = walletMode(model);
   if (mode === b.walletMode && b.walletShown) return;  // already showing (or fetching) this mode
   b.walletMode = mode;
   b.walletShown = true;
@@ -364,7 +364,7 @@ function renderSession(session) {
     state.choice = rememberedChoice($("model-select").value, state.options);
     storeChoice(state.choice);
     $("model-note").textContent = NEXT_CHAT_NOTE;
-    if (bench?.wallet) refreshWallet(bench);
+    if (bench?.wallet && !state.threadId) refreshWallet(bench);  // a running chat keeps its own wallet
     if (!state.threadId) setBadge(chosenModel());  // nothing on screen yet: show what will run
   });
   if (session.max_input_chars) $("console-text").maxLength = session.max_input_chars;  // the server's limit
@@ -715,6 +715,7 @@ async function startNewChat(b) {
   showThreadCaption(b, null, null);
   $("model-note").textContent = "";
   setBadge(chosenModel());
+  if (b.wallet) refreshWallet(b);  // a new chat starts with the model now chosen
   b.console.setBusy(false);
   if (b.pattern.mode === "chat") await primeChat(b, gen);
 }
