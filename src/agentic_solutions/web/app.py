@@ -18,7 +18,7 @@ checkpoint thread. Choosing a real model, and every run on one, must pass
 ``may_choose_model``.
 
 The catalog menu (Catalog spec §5.2) is read-only: ``GET /api/catalog`` lists
-all 21 patterns, and ``GET /api/catalog/{category}/{pattern}`` returns one
+all 22 patterns, and ``GET /api/catalog/{category}/{pattern}`` returns one
 page. Both are computed once at startup, so opening a page never runs a graph
 or makes a thread.
 """

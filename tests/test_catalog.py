@@ -25,6 +25,7 @@ EXPECTED = {
     "governance/approval": ('Approval', 'Pause for a human to sign off', ('human-in-the-loop', 'HITL', 'interrupt', 'sign-off')),
     "governance/audit": ('Audit', 'Keep persistent, queryable records of every run', ('logging', 'traceability', 'run history', 'compliance')),
     "governance/review": ('Review', 'Have a separate agent or a person check the result', ('peer review', 'critic agent', 'second opinion')),
+    "economy/crypto-rails": ('Payment on crypto rails', 'Pay per call in stablecoins over x402', ('x402', 'pay-per-call', 'agent payments', 'micropayments', 'stablecoin payments')),
 }
 
 
@@ -34,16 +35,18 @@ def test_categories_in_order_with_descriptions():
         ("collaboration", "Collaboration", "How many agents, and who leads?"),
         ("memory", "Memory", "What must it remember?"),
         ("execution", "Execution", "How does it act and run?"),
-        ("governance", "Governance", "How is it kept safe and accountable?")]
+        ("governance", "Governance", "How is it kept safe and accountable?"),
+        ("economy", "Agent economy", "How does the agent pay for what it uses?")]
 
 
-def test_twenty_one_patterns_in_spec_order():
+def test_twenty_two_patterns_in_spec_order():
     assert [p.route for k in c.CATALOG for p in k.patterns] == [
         "cognitive/react", "cognitive/reflection", "cognitive/planning", "cognitive/search",
         "collaboration/single-agent", "collaboration/supervisor", "collaboration/swarm", "collaboration/hierarchy",
         "memory/session", "memory/episodic", "memory/rag", "memory/knowledge-graph",
         "execution/tool-use", "execution/routing", "execution/workflow", "execution/event-driven", "execution/autonomous",
-        "governance/guardrails", "governance/approval", "governance/audit", "governance/review"]
+        "governance/guardrails", "governance/approval", "governance/audit", "governance/review",
+        "economy/crypto-rails"]
 
 
 def test_descriptions_and_aliases_match_spec():

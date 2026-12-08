@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 260" role="img" aria-labelledby="cra-title cra-desc" class="cra">
+  <title id="cra-title">How the Payment on crypto rails agent pays for data</title>
+  <desc id="cra-desc">The agent calls two tools, get_price and buy_company_facts. The tools go through the wallet, which checks the spending policy before it signs. The signed payment goes to the SEC data service. The service asks the facilitator to verify and settle it, and the facilitator records the transfer of test USDC on Base Sepolia.</desc>
+  <style>
+    .cra text { font-family: "Public Sans", system-ui, sans-serif; fill: var(--ink, #13202b); }
+    .cra .box { fill: var(--paper-sunk, #e9eff4); stroke: var(--rule-strong, #7d97ad); stroke-width: 1.5; }
+    .cra .name { font-size: 17px; font-weight: 600; }
+    .cra .sub { font-size: 13px; fill: var(--muted-ink, #51606d); }
+    .cra .flow { stroke: var(--ink, #13202b); stroke-width: 1.5; fill: none; }
+    .cra .tip { fill: var(--ink, #13202b); }
+    .cra .label { font-size: 12px; fill: var(--muted-ink, #51606d); }
+    .cra .policy { fill: var(--paper, #f3f6f8); stroke: var(--rule, #c4d9ea); }
+    .cra .mono { font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace; font-size: 12px; }
+  </style>
+  <defs>
+    <marker id="cra-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="tip" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+
+  <!-- Agent -->
+  <rect class="box" x="10" y="80" width="150" height="100" rx="6"/>
+  <text class="name" x="85" y="125" text-anchor="middle">Agent</text>
+  <text class="sub" x="85" y="147" text-anchor="middle">LLM + loop</text>
+
+  <line class="flow" x1="162" y1="130" x2="206" y2="130" marker-end="url(#cra-arrow)"/>
+
+  <!-- Tools -->
+  <rect class="box" x="210" y="80" width="150" height="100" rx="6"/>
+  <text class="name" x="285" y="118" text-anchor="middle">Tools</text>
+  <text class="mono" x="285" y="140" text-anchor="middle">get_price</text>
+  <text class="mono" x="285" y="158" text-anchor="middle">buy_company_facts</text>
+
+  <line class="flow" x1="362" y1="130" x2="406" y2="130" marker-end="url(#cra-arrow)"/>
+
+  <!-- Wallet with policy -->
+  <rect class="box" x="410" y="10" width="220" height="240" rx="6"/>
+  <text class="name" x="520" y="38" text-anchor="middle">Wallet</text>
+  <text class="sub" x="520" y="58" text-anchor="middle">checks, then signs</text>
+  <rect class="policy" x="424" y="72" width="192" height="164" rx="4"/>
+  <text class="sub" x="436" y="94" font-weight="600">POLICY, BEFORE ANY SIGNATURE</text>
+  <text class="sub" x="436" y="120">1. Base Sepolia and USDC only</text>
+  <text class="sub" x="436" y="142">2. Within the agent's limit</text>
+  <text class="sub" x="436" y="164">3. Within the per-call limit</text>
+  <text class="sub" x="436" y="186">4. Within the per-chat limit</text>
+  <text class="sub" x="436" y="208">5. Within the per-day limit</text>
+
+  <line class="flow" x1="632" y1="130" x2="696" y2="130" marker-end="url(#cra-arrow)"/>
+  <text class="label" x="664" y="120" text-anchor="middle">signed</text>
+  <text class="label" x="664" y="150" text-anchor="middle">payment</text>
+
+  <!-- SEC service -->
+  <rect class="box" x="700" y="80" width="150" height="100" rx="6"/>
+  <text class="name" x="775" y="125" text-anchor="middle">SEC service</text>
+  <text class="sub" x="775" y="147" text-anchor="middle">sells company facts</text>
+
+  <line class="flow" x1="852" y1="130" x2="896" y2="130" marker-end="url(#cra-arrow)"/>
+
+  <!-- Facilitator -->
+  <rect class="box" x="900" y="80" width="130" height="100" rx="6"/>
+  <text class="name" x="965" y="125" text-anchor="middle">Facilitator</text>
+  <text class="sub" x="965" y="147" text-anchor="middle">verify, settle</text>
+
+  <line class="flow" x1="1032" y1="130" x2="1056" y2="130" marker-end="url(#cra-arrow)"/>
+
+  <!-- Chain -->
+  <rect class="box" x="1060" y="80" width="110" height="100" rx="6"/>
+  <text class="name" x="1115" y="118" text-anchor="middle">Base</text>
+  <text class="name" x="1115" y="138" text-anchor="middle">Sepolia</text>
+  <text class="sub" x="1115" y="160" text-anchor="middle">test USDC</text>
+</svg>

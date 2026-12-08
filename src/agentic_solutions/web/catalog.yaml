@@ -239,3 +239,27 @@ categories:
         aliases: [peer review, critic agent, second opinion]
         folder: review_agent
         builds_on: [cognitive/reflection, collaboration/single-agent]
+
+  - id: economy
+    name: Agent economy
+    description: How does the agent pay for what it uses?
+    patterns:
+
+      - id: crypto-rails
+        name: Payment on crypto rails
+        use_case: |
+          Agents increasingly need data and services that are sold per call rather than by subscription. A person cannot sign up, enter a card and manage an invoice for every service an agent might use, and a card on file gives the agent more spending power than any one task needs.
+
+          The x402 protocol lets a service answer a request with a price, and lets the caller pay in stablecoins and retry, with no account or contract. Each call is paid and settled on its own, so even very small amounts make sense.
+
+          In this sample implementation, the agent answers questions about US-listed companies by buying their latest SEC filing facts, one company at a time, for about $0.003 each. The agent finds the price first and decides what is worth buying. The wallet then checks every purchase against a spending policy before it signs anything: only test USDC on Base Sepolia, and limits per call, per chat and per day. A purchase over a limit is refused, and nothing is signed.
+
+          This sample uses test money only. Offline runs use a stand-in seller and facilitator, and no network.
+
+          [diagram 1]
+        use_case_diagrams: [crypto-rails-architecture.svg]
+        description: Pay per call in stablecoins over x402
+        aliases: [x402, pay-per-call, agent payments, micropayments, stablecoin payments]
+        demo: paid_research
+        folder: paid_research_agent
+        builds_on: [cognitive/react, execution/tool-use, governance/approval]

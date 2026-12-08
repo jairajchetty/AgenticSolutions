@@ -13,7 +13,7 @@ from agentic_solutions.web.registry import PATTERNS
 from fakes import make_guard
 
 LIVE_ROUTES = {"collaboration/single-agent", "memory/session", "memory/rag", "memory/knowledge-graph",
-               "governance/guardrails", "governance/approval", "collaboration/swarm"}
+               "governance/guardrails", "governance/approval", "collaboration/swarm", "economy/crypto-rails"}
 
 
 def _settings() -> Settings:
@@ -24,10 +24,10 @@ def _settings() -> Settings:
 def test_catalog_listing_shape_and_order(client):
     body = client.get("/api/catalog").json()
     cats = body["categories"]
-    assert [c["id"] for c in cats] == ["cognitive", "collaboration", "memory", "execution", "governance"]
+    assert [c["id"] for c in cats] == ["cognitive", "collaboration", "memory", "execution", "governance", "economy"]
     assert set(cats[0]) == {"id", "name", "description", "patterns"}
     rows = [p for c in cats for p in c["patterns"]]
-    assert len(rows) == 21
+    assert len(rows) == 22
     assert set(rows[0]) == {"id", "name", "description", "aliases", "status", "route", "target", "composite", "builds_on"}
     statuses = {p["route"]: p["status"] for p in rows}
     assert {r for r, s in statuses.items() if s == "live"} == LIVE_ROUTES
@@ -164,3 +164,14 @@ def test_page_carries_use_case_diagrams(client):
 
     page = client.get("/api/catalog/memory/knowledge-graph").json()
     assert page["use_case_diagrams"] == list(catalog.entry("memory/knowledge-graph").use_case_diagrams)
+
+
+def test_economy_category_listed(client):
+    cats = client.get("/api/catalog").json()["categories"]
+    economy = cats[-1]
+    assert (economy["id"], economy["name"], economy["description"]) == (
+        "economy", "Agent economy", "How does the agent pay for what it uses?")
+    first = economy["patterns"][0]
+    assert (first["id"], first["name"], first["route"]) == ("crypto-rails", "Payment on crypto rails", "economy/crypto-rails")
+    assert first["status"] == "live"
+    assert PATTERNS["paid_research"].explanation_path.parent.name == "paid_research_agent"
